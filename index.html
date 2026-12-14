@@ -68,6 +68,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
 .band-btn:last-child{grid-column:1 / -1;justify-self:center;width:calc(50% - 5px)}
 .warp-link{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding:10px 22px;text-decoration:none;border-radius:8px;border:2px solid #4a9eff;background:linear-gradient(135deg,rgba(74,158,255,.18),rgba(192,132,252,.22));box-shadow:0 0 18px rgba(74,158,255,.35);animation:warpGlow 2.4s ease-in-out infinite}
 .warp-link:active{transform:translateY(2px)}
+.warp-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.warp-row .warp-link{margin-top:0;padding:9px 14px;flex:1 1 150px;max-width:230px}
+.warp-row .wl-main{font-size:clamp(9px,2.4vw,13px)!important}
+.warp-row .wl-sub{font-size:clamp(14px,3.2vw,17px)!important}
+.warp-link.chan{border-color:#f5c842;background:linear-gradient(135deg,rgba(245,200,66,.2),rgba(255,140,60,.2));box-shadow:0 0 18px rgba(245,200,66,.4);animation:none}
+.warp-link.chan .wl-sub{color:#ffe39a}
 .warp-link .wl-main{font-family:'Press Start 2P',monospace;font-size:clamp(10px,2.8vw,14px);color:#fdf0d0;letter-spacing:2px}
 .warp-link .wl-sub{font-family:'VT323',monospace;font-size:clamp(15px,3.4vw,19px);color:#a9c8ff}
 .warp-link .wl-new{position:absolute;top:-9px;right:-10px;font-family:'Press Start 2P',monospace;font-size:8px;color:#07071a;background:#f5c842;border-radius:4px;padding:3px 5px;transform:rotate(8deg)}
@@ -387,7 +393,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
 .flash{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0;transition:opacity .1s}
 .flash.green{background:rgba(61,232,154,.1)}.flash.red{background:rgba(255,79,79,.13)}.flash.show{opacity:1}
 /* ── CHARACTER SELECT ── */
-#screen-charselect{gap:15px;padding:15px 16px;text-align:center;justify-content:center;align-items:center;overflow:hidden}
+#screen-charselect{gap:clamp(6px,1.6vh,15px);padding:12px 16px 0;text-align:center;justify-content:flex-start;align-items:center;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* centred when it fits, scrolls from the top when it doesn't (never cut off at the top) */
+#screen-charselect > :first-child{margin-top:auto}
+#screen-charselect > :last-child{margin-bottom:auto}
+/* the FIGHT button always stays on screen */
+#screen-charselect #cs-fight-btn{position:sticky;bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:5;margin-bottom:max(10px,env(safe-area-inset-bottom,0px));flex-shrink:0;box-shadow:0 3px 0 #8a5800,0 0 24px rgba(7,7,26,.9)}
+#screen-charselect > *{flex-shrink:0}
+@media (max-height:780px){
+  #screen-charselect .cs-card{min-height:clamp(84px,17vh,140px)}
+  #screen-charselect .cs-card img{height:clamp(44px,10vh,84px)}
+  #screen-charselect .cs-villain-preview img{height:clamp(60px,14vh,130px)}
+  #screen-charselect .cs-sub{font-size:clamp(16px,3.4vw,22px)}
+}
+@media (max-height:600px){
+  #screen-charselect .cs-vs,#screen-charselect .cs-villain-preview{display:none}
+}
 .cs-title{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2.8vw,18px);color:var(--gold);letter-spacing:3px}
 .cs-sub{font-family:'VT323',monospace;font-size:clamp(18px,4vw,26px);color:var(--dim)}
 .cs-heroes{display:flex;flex-wrap:wrap;gap:clamp(4px,1.2vw,7px);justify-content:center;align-items:flex-start;width:100%;max-width:400px}
@@ -638,11 +659,17 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
   <div class="band-title">▶ CHOOSE YOUR LESSONS ◀</div>
   <div class="band-grid" id="band-grid"></div>
 
+  <div class="warp-row">
   <a class="warp-link" href="https://shearithisrael.github.io/alefwarp/">
-    <span class="wl-new">NEW!</span>
-    <span class="wl-main">🚀 PLAY ALEF WARP</span>
-    <span class="wl-sub">Read the Hebrew words flying through space</span>
+    <span class="wl-main">🚀 ALEF WARP</span>
+    <span class="wl-sub">Read words flying through space</span>
   </a>
+  <a class="warp-link chan" href="https://shearithisrael.github.io/alefwarp/chanukah/">
+    <span class="wl-new">NEW!</span>
+    <span class="wl-main">🕎 CHANUKAH</span>
+    <span class="wl-sub">Alef Warp · Chanukah words</span>
+  </a>
+  </div>
 
   <div style="font-family:'VT323',monospace;font-size:clamp(14px,3vw,18px);color:var(--dim);letter-spacing:2px;margin-top:4px">READ TO ATTACK · LEVEL UP TO UNLOCK NEW POWERS</div>
 </div>
@@ -4404,5 +4431,122 @@ toggleMusic = function() {
 
 </script>
 <script>setMusicLevel(MUSIC_LVL);</script>
+<!-- ══ HIGH SCORES ══ -->
+<style>
+#hs-open{position:fixed;left:max(10px,env(safe-area-inset-left,0px));top:max(10px,env(safe-area-inset-top,0px));z-index:70;display:none;align-items:center;gap:6px;font-family:'Press Start 2P',monospace;font-size:clamp(7px,1.9vw,10px);color:var(--gold);background:rgba(13,13,46,.88);border:2px solid var(--gold);border-radius:18px;padding:7px 12px;cursor:pointer;box-shadow:0 0 14px rgba(245,200,66,.3)}
+#hs-open.on{display:flex}
+#hs-overlay{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(4,4,16,.82);padding:14px}
+#hs-overlay.on{display:flex}
+.hs-panel{width:min(460px,100%);max-height:100%;overflow-y:auto;background:linear-gradient(180deg,#14143a,#0a0a24);border:2px solid var(--gold);border-radius:12px;box-shadow:0 0 40px rgba(245,200,66,.35);padding:16px 14px 14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.hs-title{font-family:'Press Start 2P',monospace;font-size:clamp(13px,4vw,20px);color:var(--gold);text-shadow:0 0 14px rgba(245,200,66,.6);letter-spacing:2px}
+.hs-src{font-family:'VT323',monospace;font-size:15px;color:var(--dim)}
+.hs-list{width:100%;display:flex;flex-direction:column;gap:4px}
+.hs-row{display:grid;grid-template-columns:34px 38px 1fr auto;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid #23235a}
+.hs-row.me{border-color:var(--green);background:rgba(61,232,154,.14)}
+.hs-row .rk{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--dim);text-align:center}
+.hs-row:nth-child(1) .rk{color:#ffd54a}.hs-row:nth-child(2) .rk{color:#d7dbe6}.hs-row:nth-child(3) .rk{color:#e3a06a}
+.hs-row img{height:34px;width:34px;object-fit:contain;object-position:bottom}
+.hs-row .nm{font-family:'VT323',monospace;font-size:clamp(20px,5vw,24px);color:var(--cream);line-height:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs-row .nm small{display:block;font-size:14px;color:#8a86b0}
+.hs-row .sc{font-family:'Press Start 2P',monospace;font-size:clamp(10px,2.8vw,13px);color:var(--gold)}
+.hs-empty{font-family:'VT323',monospace;font-size:20px;color:#9a94c0;padding:14px 0;text-align:center}
+.hs-submit{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 10px;padding:10px 12px;border:1px dashed rgba(245,200,66,.55);border-radius:10px;background:rgba(245,200,66,.06);max-width:min(420px,94vw)}
+.hs-submit .lab{font-family:'Press Start 2P',monospace;font-size:clamp(7px,2vw,10px);color:var(--gold);letter-spacing:1px;line-height:1.6;text-align:center}
+.hs-submit .row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.hs-submit input{font-family:'VT323',monospace;font-size:22px;width:min(190px,50vw);padding:6px 10px;border-radius:6px;border:2px solid #3a3a70;background:#0d0d28;color:var(--cream);outline:none}
+.hs-submit input:focus{border-color:var(--gold)}
+.hs-submit .msg{font-family:'VT323',monospace;font-size:18px;color:#9a94c0;min-height:20px;text-align:center}
+</style>
+<button id="hs-open" onclick="hsOpen()">🏆 HIGH SCORES</button>
+<div id="hs-overlay" onclick="if(event.target===this)hsClose()">
+  <div class="hs-panel">
+    <div class="hs-title">🏆 HIGH SCORES 🏆</div>
+    <div class="hs-list" id="hs-list"><div class="hs-empty">Loading…</div></div>
+    <div class="hs-src" id="hs-src"></div>
+    <button class="btn-gold" onclick="hsClose()">▶ PLAY</button>
+  </div>
+</div>
+<script>
+// ════════════════════════════════════════
+// HIGH SCORES — saved in a Google Sheet (through a small Google Apps Script web app).
+// Paste the web app's link between the quotes. Until then, scores are kept on this device only.
+// ════════════════════════════════════════
+var SCORES_URL = 'https://script.google.com/macros/s/AKfycbzSCZN9IZUhXg_CBrp2ZHkLJy54l-zgvRL_hWBNL_5D7ENBARhMXTAa2mCN9oQyX_Y/exec';
+var HS = { run: null, runFor: null, sent: 0, last: null };
+function hsLoad(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e) { return d; } }
+function hsSave(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+function hsEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function hsCleanName(n){ return String(n || '').replace(/[^A-Za-zא-ת \-']/g, '').replace(/\s+/g, ' ').replace(/^[^A-Za-zא-ת]+/, '').trim().slice(0, 12); }
+function hsHeroImg(id){ var i = document.querySelector('#cs-' + id + ' img'); return i ? i.src : ''; }
+function hsLocalTop(){ return hsLoad('alefwars-hs-local', []).slice().sort(function(a, b){ return b.score - a.score; }).slice(0, 10); }
+function hsFetch(cb){
+  if (!SCORES_URL || SCORES_URL.indexOf('http') !== 0) { cb(hsLocalTop(), 'device'); return; }
+  var done = false, t = setTimeout(function(){ if (!done) { done = true; cb(hsLocalTop(), 'offline'); } }, 8000);
+  fetch(SCORES_URL + (SCORES_URL.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (done) return; done = true; clearTimeout(t); cb((d && d.top) || [], 'online'); })
+    .catch(function(){ if (done) return; done = true; clearTimeout(t); cb(hsLocalTop(), 'offline'); });
+}
+function hsRender(top, src, me){
+  var L = document.getElementById('hs-list');
+  if (!top.length) L.innerHTML = '<div class="hs-empty">No scores yet — be the first!<br>Finish a level and submit your score.</div>';
+  else L.innerHTML = top.slice(0, 10).map(function(s, i){
+    var isMe = me && s.run && s.run === me;
+    return '<div class="hs-row' + (isMe ? ' me' : '') + '"><span class="rk">' + (i + 1) + '</span><img src="' + hsHeroImg(s.hero || 'moishe') + '" alt="">' +
+      '<span class="nm">' + hsEsc(s.name) + '<small>LV ' + hsEsc(s.level || '?') + ' · ' + hsEsc(s.lessons || '') + (s.date ? ' · ' + hsEsc(s.date) : '') + '</small></span>' +
+      '<span class="sc">' + (+s.score || 0) + '</span></div>';
+  }).join('');
+  document.getElementById('hs-src').textContent = src === 'online' ? 'Top 10 from everyone who plays Alef Wars' : src === 'offline' ? 'Couldn\'t reach the score board — showing this device\'s scores' : 'Scores on this device';
+}
+function hsOpen(me){
+  document.getElementById('hs-overlay').classList.add('on');
+  document.getElementById('hs-list').innerHTML = '<div class="hs-empty">Loading…</div>';
+  hsFetch(function(top, src){ hsRender(top, src, me); });
+}
+function hsClose(){ document.getElementById('hs-overlay').classList.remove('on'); }
+// the trophy button only shows on the opening page
+function hsTitleBtn(){ var a = document.querySelector('.screen.active'); document.getElementById('hs-open').classList.toggle('on', !!a && a.id === 'screen-title'); }
+(function(){ var _ss = showScreen; showScreen = function(id){ _ss(id); hsTitleBtn(); if (id === 'screen-win' || id === 'screen-gameover') hsOfferSubmit(id); }; })();
+// ── submitting a score ──
+function hsRunId(){ if (HS.runFor !== S) { HS.runFor = S; HS.run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); HS.sent = 0; } return HS.run; }
+function hsOfferSubmit(screenId){
+  var scr = document.getElementById(screenId); if (!scr) return;
+  var box = scr.querySelector('.hs-submit');
+  if (!box) {
+    box = document.createElement('div'); box.className = 'hs-submit';
+    box.innerHTML = '<div class="lab">🏆 PUT YOUR SCORE ON THE BOARD!</div><div class="row"><input type="text" maxlength="12" placeholder="First name" autocomplete="off" autocapitalize="words" spellcheck="false"><button class="btn-gold">SUBMIT</button></div><div class="msg"></div>';
+    var anchor = scr.querySelector('#win-summary') || scr.querySelector('#go-summary');
+    if (anchor && anchor.nextSibling) anchor.parentNode.insertBefore(box, anchor.nextSibling); else scr.appendChild(box);
+    var inp = box.querySelector('input'), btn = box.querySelector('button');
+    btn.onclick = function(){ hsSubmit(box); };
+    inp.onkeydown = function(e){ if (e.key === 'Enter') hsSubmit(box); };
+  }
+  var run = hsRunId(), sc = (S && S.score) || 0;
+  box.style.display = sc > 0 && sc > HS.sent ? '' : 'none';
+  box.querySelector('.lab').textContent = HS.sent ? '🏆 UPDATE YOUR SCORE: ' + sc + ' ⭐' : '🏆 PUT YOUR SCORE ON THE BOARD! ' + sc + ' ⭐';
+  box.querySelector('.msg').textContent = 'First name only, please';
+  box.querySelector('input').value = hsLoad('alefwars-hs-name', '');
+  box.querySelector('button').disabled = false;
+}
+function hsSubmit(box){
+  var inp = box.querySelector('input'), msg = box.querySelector('.msg'), btn = box.querySelector('button');
+  var name = hsCleanName(inp.value);
+  if (!name) { msg.textContent = 'Type your first name (letters only)'; inp.focus(); return; }
+  var entry = { name: name, score: S.score, level: Math.min(S.level || S.gameLevel || 1, 6), lessons: (BAND_INFO[CURRENT_BAND] || {}).tag || '',
+    hero: selectedHero, run: hsRunId(), date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) };
+  hsSave('alefwars-hs-name', name);
+  // this device's list (one line per game; a better score in the same game replaces it)
+  var loc = hsLoad('alefwars-hs-local', []).filter(function(x){ return x.run !== entry.run; }); loc.push(entry); hsSave('alefwars-hs-local', loc.sort(function(a, b){ return b.score - a.score; }).slice(0, 50));
+  btn.disabled = true; msg.textContent = 'Sending…';
+  function finish(){ HS.sent = entry.score; box.style.display = 'none'; hsOpen(entry.run); }
+  if (!SCORES_URL || SCORES_URL.indexOf('http') !== 0) { finish(); return; }
+  fetch(SCORES_URL, { method: 'POST', body: JSON.stringify(entry) })     // plain text body: no extra permission check needed
+    .then(function(r){ return r.json(); }).then(finish)
+    .catch(function(){ msg.textContent = 'Saved on this device — the online board couldn\'t be reached'; setTimeout(finish, 1200); });
+}
+// show the board when the game opens
+setTimeout(function(){ hsTitleBtn(); var a = document.querySelector('.screen.active'); if (a && a.id === 'screen-title') hsOpen(); }, 700);
+</script>
+
 </body>
 </html>
