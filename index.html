@@ -4471,7 +4471,7 @@ toggleMusic = function() {
 // HIGH SCORES — saved in a Google Sheet (through a small Google Apps Script web app).
 // Paste the web app's link between the quotes. Until then, scores are kept on this device only.
 // ════════════════════════════════════════
-var SCORES_URL = 'https://script.google.com/macros/s/AKfycbzMSntIdwL55mb5-gu-2GYBsFZ7CMC8lVjA_m2b93E44TFnZagqvQrhrvsrrU1HoBJekQ/exec';
+var SCORES_URL = 'https://script.google.com/macros/s/AKfycbwMf07C7R6l7zRaIigFu2_54hbTFsUYaZYU90xUivcUjSKZoqeF-lGPcnZZZ0Q0OyEycQ/exec';
 var HS = { run: null, runFor: null, sent: 0, last: null };
 function hsLoad(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e) { return d; } }
 function hsSave(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
