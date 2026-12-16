@@ -4480,7 +4480,7 @@ toggleMusic = function() {
 // Paste the web app's link between the quotes. Until then, scores are kept on this device only.
 // ════════════════════════════════════════
 var SCORES_URL = 'https://script.google.com/macros/s/AKfycbwMf07C7R6l7zRaIigFu2_54hbTFsUYaZYU90xUivcUjSKZoqeF-lGPcnZZZ0Q0OyEycQ/exec';
-var HS = { run: null, runFor: null, sent: 0, last: null };
+var HS = { run: null, runFor: null, sent: 0, last: null, open: 0 };
 function hsLoad(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e) { return d; } }
 function hsSave(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 function hsEsc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
@@ -4489,10 +4489,10 @@ function hsHeroImg(id){ var i = document.querySelector('#cs-' + id + ' img'); re
 function hsLocalTop(){ return hsLoad('alefwars-hs-local', []).slice().sort(function(a, b){ return b.score - a.score; }).slice(0, 10); }
 function hsFetch(cb){
   if (!SCORES_URL || SCORES_URL.indexOf('http') !== 0) { cb(hsLocalTop(), 'device'); return; }
-  var done = false, t = setTimeout(function(){ if (!done) { done = true; cb(hsLocalTop(), 'offline'); } }, 8000);
+  var done = false, t = setTimeout(function(){ if (!done) { done = true; cb(hsLocalTop(), 'offline'); } }, 20000);   // the Google script often takes 5–8 s to answer
   fetch(SCORES_URL + (SCORES_URL.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now())
     .then(function(r){ return r.json(); })
-    .then(function(d){ if (done) return; done = true; clearTimeout(t); cb((d && d.top) || [], 'online'); })
+    .then(function(d){ if (done) return; done = true; clearTimeout(t); var top = (d && d.top) || []; hsSave('alefwars-hs-board', top); cb(top, 'online'); })
     .catch(function(){ if (done) return; done = true; clearTimeout(t); cb(hsLocalTop(), 'offline'); });
 }
 function hsRender(top, src, me){
@@ -4504,12 +4504,17 @@ function hsRender(top, src, me){
       '<span class="nm">' + hsEsc(s.name) + '<small>LV ' + hsEsc(s.level || '?') + ' · ' + hsEsc(s.lessons || '') + (s.date ? ' · ' + hsEsc(s.date) : '') + '</small></span>' +
       '<span class="sc">' + (+s.score || 0) + '</span></div>';
   }).join('');
-  document.getElementById('hs-src').textContent = src === 'online' ? 'Top 10 from everyone who plays Alef Wars' : src === 'offline' ? 'Couldn\'t reach the score board — showing this device\'s scores' : 'Scores on this device';
+  document.getElementById('hs-src').textContent = src === 'online' ? 'Top 10 from everyone who plays Alef Wars' : src === 'cached' ? 'Top 10 from everyone who plays Alef Wars · updating…' : src === 'stale' ? 'Top 10 from everyone (couldn\'t refresh just now)' : src === 'offline' ? 'Couldn\'t reach the score board — showing this device\'s scores' : 'Scores on this device';
 }
 function hsOpen(me){
   document.getElementById('hs-overlay').classList.add('on');
-  document.getElementById('hs-list').innerHTML = '<div class="hs-empty">Loading…</div>';
-  hsFetch(function(top, src){ hsRender(top, src, me); });
+  var saved = hsLoad('alefwars-hs-board', null), n = ++HS.open;
+  if (saved && saved.length) hsRender(saved, 'cached', me);      // the last board we loaded shows straight away
+  else document.getElementById('hs-list').innerHTML = '<div class="hs-empty">Loading…</div>';
+  hsFetch(function(top, src){
+    if (n !== HS.open) return;                                   // a newer refresh is on its way
+    if (src === 'offline' && saved && saved.length) hsRender(saved, 'stale', me); else hsRender(top, src, me);
+  });
 }
 function hsClose(){ document.getElementById('hs-overlay').classList.remove('on'); }
 // the trophy button only shows on the opening page
@@ -4545,12 +4550,16 @@ function hsSubmit(box){
   hsSave('alefwars-hs-name', name);
   // this device's list (one line per game; a better score in the same game replaces it)
   var loc = hsLoad('alefwars-hs-local', []).filter(function(x){ return x.run !== entry.run; }); loc.push(entry); hsSave('alefwars-hs-local', loc.sort(function(a, b){ return b.score - a.score; }).slice(0, 50));
-  btn.disabled = true; msg.textContent = 'Sending…';
-  function finish(){ HS.sent = entry.score; box.style.display = 'none'; hsOpen(entry.run); }
-  if (!SCORES_URL || SCORES_URL.indexOf('http') !== 0) { finish(); return; }
+  btn.disabled = true;
+  // show it on the board straight away (one line per game), then send it in the background
+  var board = hsLoad('alefwars-hs-board', null);
+  if (board) hsSave('alefwars-hs-board', board.filter(function(x){ return x.run !== entry.run; }).concat([entry]).sort(function(a, b){ return b.score - a.score; }).slice(0, 10));
+  HS.sent = entry.score; box.style.display = 'none'; hsOpen(entry.run);
+  if (!SCORES_URL || SCORES_URL.indexOf('http') !== 0) return;
   fetch(SCORES_URL, { method: 'POST', body: JSON.stringify(entry) })     // plain text body: no extra permission check needed
-    .then(function(r){ return r.json(); }).then(finish)
-    .catch(function(){ msg.textContent = 'Saved on this device — the online board couldn\'t be reached'; setTimeout(finish, 1200); });
+    .then(function(r){ return r.json(); })
+    .then(function(){ if (document.getElementById('hs-overlay').classList.contains('on')) hsOpen(entry.run); })   // refresh with the real board
+    .catch(function(){});
 }
 // show the board when the game opens
 setTimeout(function(){ hsTitleBtn(); var a = document.querySelector('.screen.active'); if (a && a.id === 'screen-title') hsOpen(); }, 700);
