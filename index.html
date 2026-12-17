@@ -1182,6 +1182,17 @@ function _endsRight(n, w){
 }
 // Hebrew only: the recognizer is set to Hebrew (he-IL), and anything it writes in English letters is ignored
 function hebrewOnly(t){ return (t || '').replace(/[A-Za-z][A-Za-z'’\-]*/g, ' ').replace(/\s+/g, ' ').trim(); }
+// Phones and tablets: their speech recognizer hears less well, and it can't listen while sound plays.
+var IS_PHONE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|Android/i.test(navigator.userAgent);
+function _ed(p, q){ var d=[],i,j; for(i=0;i<=p.length;i++) d[i]=[i]; for(j=1;j<=q.length;j++) d[0][j]=j;
+  for(i=1;i<=p.length;i++) for(j=1;j<=q.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(p[i-1]===q[j-1]?0:1)); return d[p.length][q.length]; }
+function _phoneNear(n, target){   // one slip in a 4–5 letter word, two in a longer one; the first letter has to be right
+  if (!IS_PHONE || n.charAt(0) !== target.charAt(0)) return false;
+  var L = target.replace(/\s/g, '').length, d = _ed(n, target.replace(/\s/g, '')), dl = Math.abs(n.length - L);
+  if (L >= 6) return dl <= 2 && d <= 2;
+  if (L >= 4) return dl <= 1 && d <= 1;
+  return false;
+}
 function l5Matches(word, guesses){
   if (!word) return false;
   if (!word.spellings) word.spellings = buildSpellings(word);
@@ -1200,6 +1211,7 @@ function l5Matches(word, guesses){
     if (!_endsRight(n, word)) continue;
     if (spellOK(word.spellings, n)) return true;
     if (tLen >= 3 && n.length === tLen + 1 && /[והבלכמש]/.test(n.charAt(0)) && spellOK(word.spellings, n.slice(1))) return true;
+    if (_phoneNear(n, target)) return true;
   }
   return false;
 }
@@ -1813,6 +1825,7 @@ function _l5Listen(){
   if (!SR) { _l5Status('Speech not supported on this device — try Chrome', 'wrong-heard'); return; }
   var wait = Math.max(0, 350 - (Date.now() - L5.lastEnd));
   var r = new SR(), got = false; L5.rec = r;
+  if (IS_PHONE) { try { stopMusic(); } catch(e) {} try { if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel(); } catch(e) {} }
   r.lang = 'he-IL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
   r.onstart = r.onaudiostart = function(){ got = true; };
   r.onresult = function(ev){
@@ -1841,6 +1854,7 @@ function _l5Listen(){
       ? '🎤 Mic blocked — click the icon by the web address and allow the microphone' : '🎤 Mic problem (' + ev.error + ') — tap 🎤', 'wrong-heard');
   };
   r.onend = function(){
+    if (IS_PHONE) setTimeout(function(){ try { if (_AC && _AC.state !== 'running') _AC.resume(); } catch(e) {} }, 300);   // phones leave the sound asleep after the mic
     if (L5.rec !== r) return;
     L5.rec = null; L5.lastEnd = Date.now();
     var b = document.getElementById('mic-btn'); if (b) b.className = 'mic-btn';
@@ -2449,6 +2463,7 @@ function playMusic() {
 
 function _playMusicNow(offset) {
   if (!_MUS_BUF || _MUS_PLAYING) return;
+  if (IS_PHONE && S.gameLevel === 5) return;   // phones can't listen while music plays
   try {
     // Stop any existing source
     if (_MUS_SRC) { try { _MUS_SRC.stop(); } catch(e) {} }
