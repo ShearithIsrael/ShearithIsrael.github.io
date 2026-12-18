@@ -1297,29 +1297,53 @@ function _deckSave(key, deck){
   _DECKS[key] = deck;
   try { localStorage.setItem('alefwars-deck-' + key, JSON.stringify(deck)); } catch(e) {}
 }
+// What this device has played: how many times each word was shown (any level), per lesson set.
+// A new shuffle puts never-played words first, then the least-played ones.
+var _SEEN = {};
+function _seenLoad(){ var k = CURRENT_BAND; if (_SEEN[k]) return _SEEN[k];
+  try { var s = localStorage.getItem('alefwars-seen-' + k); if (s) return (_SEEN[k] = JSON.parse(s)); } catch(e) {}
+  return (_SEEN[k] = {}); }
+function _freshFirst(words){   // shuffled, but fewest plays first
+  var seen = _seenLoad(), r = {};
+  words.forEach(function(w){ r[w] = Math.random(); });
+  return words.slice().sort(function(a, b){ return ((seen[a] || 0) - (seen[b] || 0)) || (r[a] - r[b]); });
+}
+function _deckUse(w){   // this word was just shown: take it off its deck, and count it as played on this device
+  if (!w || !w.w) return;
+  var seen = _seenLoad(); seen[w.w] = (seen[w.w] || 0) + 1;
+  try { localStorage.setItem('alefwars-seen-' + CURRENT_BAND, JSON.stringify(seen)); } catch(e) {}
+  var key = CURRENT_BAND + '-' + S.gameLevel, deck = _deckLoad(key).slice(), i = deck.indexOf(w.w);
+  if (i >= 0) { deck.splice(i, 1); _deckSave(key, deck); }
+}
 function _firstUnit(w){ return letterKey(w.letters[0] || ''); }
 
 function buildHebQueue(lv, n) {
   const pool = poolForLevel(lv);
   const byW = new Map(pool.map(function(w){ return [w.w, w]; }));
   const key = CURRENT_BAND + '-' + lv;
+  // Only LOOK at the deck here: a word is taken off it when it's actually shown (_deckUse, in nextRound).
+  // (Starting a battle builds the queue more than once, and a battle often ends before all 15 words —
+  //  taking words off here threw half of them away unseen, so the same words kept coming back.)
   let deck = _deckLoad(key).filter(function(x){ return byW.has(x); });   // drop words no longer in the level
   const q = [];
+  let at = 0, added = false;
   while (q.length < n) {
-    if (!deck.length) {
-      // New shuffled deck of the whole level; don't start it with a word we just used
-      deck = shuffle(pool.map(function(w){ return w.w; }));
-      if (q.length && deck[0] === q[q.length - 1].w && deck.length > 1) deck.push(deck.shift());
+    if (at >= deck.length) {
+      // the deck runs out: a new shuffled round of the whole level goes on the end
+      let more = _freshFirst(pool.map(function(w){ return w.w; }));   // never-played words first
+      if (q.length && more[0] === q[q.length - 1].w && more.length > 1) more.push(more.shift());
+      deck = deck.concat(more); added = true;
     }
-    const next = deck.shift();
+    const next = deck[at++];
     if (q.some(function(w){ return w.w === next; }) && pool.length >= n) continue;   // no repeats inside one game
     q.push(byW.get(next));
   }
-  _deckSave(key, deck);
+  if (added || deck.length !== _deckLoad(key).length) _deckSave(key, deck);
 
   // Levels 1–3: gentle ramp (shorter words tend to come first) but plenty of mixing.
   // Then order greedily so the next word never starts with the same letter as the last one, when possible.
-  const score = new Map(q.map(function(w){ return [w, lv <= 3 ? (w.letters.length + w.syl) * 0.3 + Math.random() * 6 : Math.random()]; }));
+  // The deck is already shuffled: keep its order (so words a short battle didn't reach come first next time), leaning only a little toward short words in levels 1–3.
+  const score = new Map(q.map(function(w, k){ return [w, k + (lv <= 3 ? (w.letters.length + w.syl) * 0.4 : 0)]; }));
   const rest = q.slice().sort(function(a, b){ return score.get(a) - score.get(b); });
   const out = [];
   while (rest.length) {
@@ -1407,6 +1431,7 @@ function nextRound() {
     S.word = S.queue[S.round - 1];
     renderWord();
   }
+  _deckUse(S.word);
   // Levels 1–4 and 6: the voice reads the word as the question starts (not in Level 5, where the player reads it)
   if (S.gameLevel !== 5 && S.word && S.word.w) {
     var qWord = S.word, qRound = S.round;
