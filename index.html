@@ -1184,6 +1184,7 @@ function _endsRight(n, w){
 function hebrewOnly(t){ return (t || '').replace(/[A-Za-z][A-Za-z'’\-]*/g, ' ').replace(/\s+/g, ' ').trim(); }
 // Phones and tablets: their speech recognizer hears less well, and it can't listen while sound plays.
 var IS_PHONE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /iPhone|iPad|Android/i.test(navigator.userAgent);
+function audioMode(recording){ try { if (IS_PHONE && navigator.audioSession) navigator.audioSession.type = recording ? 'play-and-record' : 'playback'; } catch(e) {} }   // iPhone: leave muffled 'call' mode as soon as the mic closes
 function _ed(p, q){ var d=[],i,j; for(i=0;i<=p.length;i++) d[i]=[i]; for(j=1;j<=q.length;j++) d[0][j]=j;
   for(i=1;i<=p.length;i++) for(j=1;j<=q.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(p[i-1]===q[j-1]?0:1)); return d[p.length][q.length]; }
 function _phoneNear(n, target){   // one slip in a 4–5 letter word, two in a longer one; the first letter has to be right
@@ -1814,7 +1815,7 @@ function _l5Kill(){
   if (!r) return;
   r.onresult = r.onend = r.onerror = r.onstart = r.onaudiostart = null;
   try { r.abort(); } catch(e) {}
-  L5.lastEnd = Date.now();
+  L5.lastEnd = Date.now(); audioMode(false);
   var b = document.getElementById('mic-btn'); if (b) b.className = 'mic-btn' + (L5.paused ? ' paused' : '');
 }
 function _l5Status(t, cls){ var s = document.getElementById('mic-status'); if (s) { s.textContent = t; s.className = 'mic-status' + (cls ? ' ' + cls : ''); } }
@@ -1854,6 +1855,7 @@ function _l5Listen(){
       ? '🎤 Mic blocked — click the icon by the web address and allow the microphone' : '🎤 Mic problem (' + ev.error + ') — tap 🎤', 'wrong-heard');
   };
   r.onend = function(){
+    audioMode(false);
     if (IS_PHONE) setTimeout(function(){ try { if (_AC && _AC.state !== 'running') _AC.resume(); } catch(e) {} }, 300);   // phones leave the sound asleep after the mic
     if (L5.rec !== r) return;
     L5.rec = null; L5.lastEnd = Date.now();
@@ -1866,6 +1868,7 @@ function _l5Listen(){
   var b = document.getElementById('mic-btn'); if (b) b.className = 'mic-btn listening';
   setTimeout(function(){
     if (L5.rec !== r) return;
+    audioMode(true);
     try { r.start(); } catch(e) { setTimeout(function(){ if (L5.rec !== r) return; try { r.start(); } catch(e2) { _l5Kill(); setTimeout(_l5Listen, 600); } }, 400); }
     clearTimeout(L5.watch);
     L5.watch = setTimeout(function(){ if (L5.rec === r && !got) { _l5Kill(); L5.fails++; if (L5.fails < 4) setTimeout(_l5Listen, 300); } }, 2500);
