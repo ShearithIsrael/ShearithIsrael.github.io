@@ -787,6 +787,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
         <div class="sentence-box" id="sentence-box"></div>
         <button class="mic-btn" id="mic-btn"></button>
         <div class="mic-status" id="mic-status">🎤 Read the word out loud!</div>
+        <button id="call-btn" onclick="toggleCall()" style="display:none;font-family:inherit;font-size:12px;letter-spacing:1px;color:var(--dim);background:none;border:1px solid #ffffff33;border-radius:14px;padding:4px 12px;cursor:pointer"></button>
       </div>
 
       <!-- Bubbe tip -->
@@ -1597,7 +1598,7 @@ var VOICE_VOL = 0.9;
 var VOICE_RATE = 0.8;   // recorded words play a little slower (same voice, same pitch)
 // Music volume (slider, saved on this device). 50% = the new, quieter default.
 var MUSIC_LVL = (function(){ try { var v = parseFloat(localStorage.getItem('alefwars-musvol')); return isNaN(v) ? 0.5 : Math.max(0, Math.min(1, v)); } catch(e) { return 0.5; } })();
-function musBase(){ return 0.24 * MUSIC_LVL; }
+function musBase(){ return 0.24 * MUSIC_LVL * (S.gameLevel === 5 ? 0.2 : 1); }   // level 5 (reading out loud): the music plays very low
 var _VOICE_ON = false;
 function _duckMusic(on){ _VOICE_ON = on; try { if (_MUS_GAIN) _MUS_GAIN.gain.setTargetAtTime(on ? musBase() * 0.35 : musBase(), AC().currentTime, 0.12); } catch(e) {}
   try { var cv = Math.min(1, MUSIC_LVL * 1.2) * (on ? 0.35 : 1);
@@ -1619,7 +1620,9 @@ function _playAudio(src, fin, fail){
 }
 function sayWord(w, done){
   var text = (w && w.w) || '', finished = false, started = false, fellBack = false;
+  if (typeof L5 !== 'undefined' && CALL) { L5.quiet = Date.now() + 60000; _l5Rebase(); }   // call mode: the mic ignores the voice
   function fin(){ if (finished) return; finished = true;
+    if (typeof L5 !== 'undefined' && CALL) { _l5Rebase(); L5.quiet = Date.now() + 700; setTimeout(_l5Rebase, 700); }
     try { if (_voiceAudio && !_voiceAudio.ended) _voiceAudio.pause(); } catch(e) {}
     _duckMusic(false); if (done) setTimeout(done, 200); }
   if (!text) { fin(); return; }
@@ -1805,7 +1808,14 @@ function handlePick(chosen, correct, targetIdx, w) {
 // MIC (Level 5) — always listening while the word is on screen (tap 🎤 to pause)
 // ════════════════════════════════════════
 function startListening() {} // stub — real logic in _attachMicBtn
-var L5 = { rec: null, word: null, paused: false, fails: 0, lastEnd: 0, skipT: null, watch: null };
+var L5 = { rec: null, word: null, paused: false, fails: 0, lastEnd: 0, skipT: null, watch: null, quiet: 0 };
+// CALL MODE (phones and tablets): like a phone call, the mic stays open from word to word, so there are no mic beeps.
+// Whatever it hears while the voice talks (or just after) is thrown away.
+var CALL = false; try { CALL = IS_PHONE && localStorage.getItem('alefwars-callmode') !== '0'; } catch(e) { CALL = IS_PHONE; }
+function _l5Rebase(){ if (L5.rec) L5.rec._base = L5.rec._len || 0; }   // forget everything heard so far
+function _callBtn(){ var b = document.getElementById('call-btn'); if (!b) return; b.style.display = IS_PHONE ? '' : 'none'; b.textContent = CALL ? '📞 CALL MODE: ON' : '📞 CALL MODE: OFF'; }
+function toggleCall(){ CALL = !CALL; try { localStorage.setItem('alefwars-callmode', CALL ? '1' : '0'); } catch(e) {} _callBtn();
+  _l5Kill(); if (!L5.paused) setTimeout(_l5Listen, 300); }
 function _l5Active(){
   var g = document.getElementById('screen-game'), ma = document.getElementById('mic-area');
   return S.gameLevel === 5 && !S.busy && S.word === L5.word && g && g.classList.contains('active') && ma && ma.style.display !== 'none';
@@ -1826,20 +1836,22 @@ function _l5Listen(){
   if (!SR) { _l5Status('Speech not supported on this device — try Chrome', 'wrong-heard'); return; }
   var wait = Math.max(0, 350 - (Date.now() - L5.lastEnd));
   var r = new SR(), got = false; L5.rec = r;
-  if (IS_PHONE) { try { stopMusic(); } catch(e) {} try { if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel(); } catch(e) {} }
+  if (IS_PHONE) { try { stopMusic(); } catch(e) {} if (!CALL) try { if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel(); } catch(e) {} }
   r.lang = 'he-IL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
   r.onstart = r.onaudiostart = function(){ got = true; };
   r.onresult = function(ev){
     if (L5.rec !== r) return;
+    r._len = ev.results.length;
+    if (CALL && Date.now() < L5.quiet) return;   // call mode: the voice is talking (or just stopped)
     var t = '', alts = [];
-    for (var i = 0; i < ev.results.length; i++) {
+    for (var i = r._base || 0; i < ev.results.length; i++) {
       t += hebrewOnly(ev.results[i][0].transcript) + ' ';
       for (var a = 0; a < ev.results[i].length; a++) { var ht = hebrewOnly(ev.results[i][a].transcript); if (ht) alts.push(ht); }
     }
     t = t.trim(); L5.fails = 0;
     if (!t && !alts.length) return;   // only English came back: ignore it
     if (_l5Active() && l5Matches(S.word, [t].concat(alts))) {
-      _l5Kill(); clearTimeout(L5.skipT);
+      if (CALL) _l5Rebase(); else _l5Kill(); clearTimeout(L5.skipT);   // call mode: keep the mic open for the next word
       _l5Status('✅ ' + t, 'heard'); S.micStrikes = 0;
       onCorrect(null);
       return;
@@ -1875,13 +1887,13 @@ function _l5Listen(){
   }, wait);
 }
 function _attachMicBtn() {
-  _l5Kill(); clearTimeout(L5.skipT);
+  var keep = CALL && L5.rec && !L5.paused; if (keep) _l5Rebase(); else _l5Kill(); clearTimeout(L5.skipT);   // call mode: the mic is still open from the last word
   var oldBtn = document.getElementById('mic-btn');
   if (!oldBtn) return;
   var btn = oldBtn.cloneNode(true);
   oldBtn.parentNode.replaceChild(btn, oldBtn);
   L5.word = S.word; L5.fails = 0;
-  btn.className = 'mic-btn' + (L5.paused ? ' paused' : '');
+  btn.className = 'mic-btn' + (L5.paused ? ' paused' : keep ? ' listening' : ''); _callBtn();
   btn.addEventListener('click', function(e){
     e.preventDefault();
     L5.paused = !L5.paused;
@@ -1895,7 +1907,7 @@ function _attachMicBtn() {
   var w = S.word;
   L5.skipT = setTimeout(function(){
     if (!_l5Active() || S.word !== w) return;
-    _l5Kill();
+    if (CALL && L5.rec) _l5Rebase(); else _l5Kill();
     _l5Status('Listen! The word was: ' + w.w, 'wrong-heard');
     S.busy = true;
     sayWord(w, function(){ setTimeout(function(){ if (S.word === w) { S.busy = false; showScreen('screen-game'); nextRound(); } }, 500); });
@@ -1922,7 +1934,7 @@ document.getElementById('hear-btn').addEventListener('click', function(e){
   sayWord(S.word, function(){ b.classList.remove('playing'); });
 });
 (function(){ var _ss3 = showScreen; showScreen = function(id){ _ss3(id); updateHearBtn(); }; })();
-(function(){ var _nr = nextRound; nextRound = function(){ _nr.apply(this, arguments); updateHearBtn(); _bclearTint(document.getElementById('hero-img')); _bclearTint(document.getElementById('villain-img')); }; })();
+(function(){ var _nr = nextRound; nextRound = function(){ _nr.apply(this, arguments); updateHearBtn(); try { _duckMusic(_VOICE_ON); } catch(e) {}   /* music level follows the level (very low in level 5) */ _bclearTint(document.getElementById('hero-img')); _bclearTint(document.getElementById('villain-img')); }; })();
 // stop listening whenever the game leaves the battle screen
 (function(){ var _ss = showScreen; showScreen = function(id){ if (id !== 'screen-game') _l5Kill(); _ss(id); }; })();
 // ════════════════════════════════════════
