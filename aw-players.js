@@ -67,6 +67,12 @@
     + '.aw-chip{position:fixed;z-index:9000;display:flex;align-items:center;gap:6px;max-width:46vw;font-family:"Press Start 2P",monospace;font-size:clamp(8px,2.1vw,11px);letter-spacing:.5px;color:#fdf0d0;background:rgba(13,13,46,.9);border:2px solid #3de89a;border-radius:18px;padding:7px 12px;cursor:pointer;box-shadow:0 0 12px rgba(61,232,154,.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.aw-chip.none{border-color:#f5c842;color:#f5c842;animation:awPulse 1.6s ease-in-out infinite}'
     + '.aw-chip.inline{position:static}'
+    + '.aw-bar{position:fixed;z-index:9000;top:max(10px, env(safe-area-inset-top, 0px));left:max(10px, env(safe-area-inset-left, 0px));display:flex;gap:8px;align-items:center;max-width:calc(100vw - 150px)}'
+    + '.aw-bar .aw-chip{min-width:0;flex:0 1 auto}'
+    + '.aw-home{flex:0 0 auto;font-family:"Press Start 2P",monospace;font-size:clamp(8px,2.1vw,11px);letter-spacing:.5px;color:#4ad8ff;background:rgba(13,13,46,.9);border:2px solid #4ad8ff;border-radius:18px;padding:7px 12px;text-decoration:none;white-space:nowrap;box-shadow:0 0 12px rgba(74,216,255,.25)}'
+    + '.aw-home:hover,.aw-hs:hover{filter:brightness(1.25)}'
+    + '@media (max-width:460px){.aw-home .w{display:none}.aw-hs .w{display:none}}'
+    + '.aw-hs{position:fixed;z-index:9000;font-family:"Press Start 2P",monospace;font-size:clamp(8px,2.1vw,11px);letter-spacing:.5px;color:#f5c842;background:rgba(13,13,46,.9);border:2px solid #f5c842;border-radius:18px;padding:7px 12px;cursor:pointer;box-shadow:0 0 12px rgba(245,200,66,.3);white-space:nowrap}'
     + '@keyframes awPulse{50%{box-shadow:0 0 18px rgba(245,200,66,.7)}}'
     + '.aw-ov{position:fixed;inset:0;z-index:9100;display:none;align-items:center;justify-content:center;background:rgba(4,4,16,.86);padding:14px;overflow:auto}'
     + '.aw-ov.on{display:flex}'
@@ -118,6 +124,32 @@
     return b;
   }
 
+  // ── the bar every game shows on its menus: ◀ ALL GAMES + player at top left, 🏆 SCORES at top right ──
+  function topBar(game, opt) {
+    opt = opt || {}; addCss();
+    var L = document.createElement('div'); L.className = 'aw-bar';
+    var home = document.createElement('a'); home.className = 'aw-home'; home.href = opt.home || '/';
+    home.innerHTML = '◀ <span class="w">ALL </span>GAMES'; home.title = 'All the Alef Wars games';
+    L.appendChild(home);
+    var c = opt.chip === false ? null : chip({ inline: true, parent: L });
+    (opt.extra || []).forEach(function (el) { L.appendChild(el); });
+    var sb = opt.scores === false ? null : scoresBtn(game, { me: opt.me, right: opt.scoresRight, onClick: opt.onScores });
+    ready(function () { document.body.appendChild(L); });
+    return { chip: c, scores: sb, el: L,
+      show: function (on) { L.style.display = on ? '' : 'none'; if (sb) sb.style.display = on ? '' : 'none'; } };
+  }
+
+  // ── the 🏆 SCORES button that sits in the top right of every game ──
+  function scoresBtn(game, opt) {
+    opt = opt || {}; addCss();
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'aw-hs'; b.innerHTML = '🏆<span class="w"> SCORES</span>';
+    b.style.top = opt.top || 'max(10px, env(safe-area-inset-top, 0px))';
+    b.style.right = opt.right || 'max(10px, env(safe-area-inset-right, 0px))';
+    b.onclick = function (e) { e.stopPropagation(); if (opt.onClick) opt.onClick(); else board(game, { me: opt.me ? opt.me() : null, close: '✕ CLOSE' }); };
+    ready(function () { (opt.parent || document.body).appendChild(b); });
+    return b;
+  }
+
   // ── the "who's playing?" picker ──
   var ovP = null;
   function openPlayers(opt) {
@@ -158,8 +190,9 @@
   // ── score boards ──
   var remote = {};   // game → { ok: true/false, top, p: pending callbacks }
   // Alef Wars keeps its own board: the sheet's original tab, which answers without a game name
-  function localKey(g) { return g === 'alefwars' ? 'alefwars-hs-local' : 'aw-scores-' + g; }
-  function boardKey(g) { return g === 'alefwars' ? 'alefwars-hs-board' : 'aw-board-' + g; }
+  // Dalet Driver also keeps its own (its game id is still 'vocabdrive')
+  function localKey(g) { return g === 'alefwars' || g === 'vocabdrive' ? g + '-hs-local' : 'aw-scores-' + g; }
+  function boardKey(g) { return g === 'alefwars' || g === 'vocabdrive' ? g + '-hs-board' : 'aw-board-' + g; }
   function localTop(g) { return load(localKey(g), []).slice().sort(function (a, b) { return b.score - a.score; }).slice(0, 10); }
   function fetchBoard(g, cb) {
     var done = false, t = setTimeout(function () { finish(null); }, 20000);   // the Google script can take 5–8 s
@@ -226,7 +259,7 @@
     GAMES: GAMES, URL: SCORES_URL,
     player: player, players: function () { return P.list.slice(); }, choose: choose, pick: pick,
     onChange: function (f) { listeners.push(f); },
-    chip: chip, openPlayers: openPlayers,
+    chip: chip, scoresBtn: scoresBtn, topBar: topBar, openPlayers: openPlayers,
     post: post, board: board, toast: toast, newRun: newRun, cleanName: cleanName
   };
 })();

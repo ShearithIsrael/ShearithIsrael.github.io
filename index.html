@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Alef Wars · Hebrew Games</title>
+<title>Alef Wars · Hebrew Learning Games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Press+Start+2P&family=VT323&family=Noto+Serif+Hebrew:wght@700;900&display=swap" rel="stylesheet">
 <style>
@@ -20,7 +20,9 @@ body{font-family:'VT323',monospace;display:flex;flex-direction:column;align-item
 .wrap{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;gap:16px}
 
 /* who's playing */
-.who{width:100%;border:2px solid var(--green);border-radius:14px;background:linear-gradient(180deg,rgba(19,64,46,.55),rgba(10,14,36,.85));box-shadow:0 0 24px rgba(61,232,154,.18);padding:14px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.who{width:100%;border:2px solid var(--green);border-radius:14px;background:linear-gradient(180deg,rgba(19,64,46,.55),rgba(10,14,36,.85));box-shadow:0 0 24px rgba(61,232,154,.18);padding:10px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:440px;margin:0 auto}
+.who .msg{min-height:0}.who .msg:empty{display:none}
+.who .lnk{font-size:16px;margin-top:-4px}
 .who.none{border-color:var(--gold);box-shadow:0 0 24px rgba(245,200,66,.25)}
 .who-h{font-family:'Press Start 2P',monospace;font-size:clamp(10px,2.8vw,13px);color:var(--green);letter-spacing:2px}
 .who.none .who-h{color:var(--gold)}
@@ -56,13 +58,12 @@ body{font-family:'VT323',monospace;display:flex;flex-direction:column;align-item
 <canvas id="sky"></canvas>
 <div class="eye">MACH SHAI PRESENTS</div>
 <div class="logo">ALEF WARS</div>
-<div class="sub">HEBREW READING GAMES</div>
+<div class="sub">HEBREW LEARNING GAMES</div>
 <div class="heroes"><img src="img/levi.webp" alt="Levi"><img src="img/bubbe.webp" alt="Bubbe"><img src="img/moishe.webp" alt="Moishe"><img src="img/dov.webp" alt="Dov"><img src="img/miriam.webp" alt="Miriam"></div>
 
 <div class="wrap">
   <div class="who" id="who">
-    <div class="who-h" id="who-h">👤 WHO'S PLAYING?</div>
-    <div class="who-now" id="who-now"></div>
+    <div class="who-h" id="who-h">👤 PLAYER</div>
     <div class="who-list" id="who-list"></div>
     <div class="who-new"><input id="who-in" maxlength="12" dir="auto" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="YOUR FIRST NAME"><button class="btn" id="who-add">✓ GO</button></div>
     <div class="msg" id="who-msg"></div>
@@ -89,6 +90,12 @@ body{font-family:'VT323',monospace;display:flex;flex-direction:column;align-item
       <div class="d">Build a town on the moon with Hebrew verbs.</div>
       <div class="row"><a class="btn" href="/BetBuilder/">▶ PLAY</a><button class="btn hs" data-board="betbuilder">🏆 SCORES</button></div>
     </div>
+    <div class="game" style="--c:#c084fc">
+      <div class="ic">🚙</div>
+      <div class="t">DALET DRIVER</div>
+      <div class="d">Drive across Mars and steer to the word your car asks for.</div>
+      <div class="row"><a class="btn" href="/daletdriver/">▶ PLAY</a><button class="btn hs" data-board="vocabdrive">🏆 SCORES</button></div>
+    </div>
   </div>
   <div class="foot">Players are saved on this device. Scores post to the board after every level.</div>
 </div>
@@ -98,14 +105,11 @@ body{font-family:'VT323',monospace;display:flex;flex-direction:column;align-item
 function drawWho(){
   var p = AW.player(), list = AW.players();
   document.getElementById('who').classList.toggle('none', !p);
-  document.getElementById('who-h').textContent = p ? '👤 PLAYING AS' : '👤 WHO\'S PLAYING?';
-  var now = document.getElementById('who-now');
-  now.innerHTML = ''; now.style.display = p ? '' : 'none';
-  if (p) { now.textContent = p.name; var s = document.createElement('small'); s.textContent = 'your scores go on the board in every game'; now.appendChild(s); }
+  document.getElementById('who-h').textContent = '👤 PLAYER';
   var L = document.getElementById('who-list'); L.innerHTML = '';
   list.forEach(function(q){ var b = document.createElement('button'); b.textContent = q.name; b.dir = 'auto'; if (p && q.id === p.id) b.className = 'sel';
     b.onclick = function(){ AW.pick(q.id); }; L.appendChild(b); });
-  L.style.display = list.length > (p ? 1 : 0) ? '' : 'none';
+  L.style.display = list.length ? '' : 'none';
   document.getElementById('who-in').placeholder = list.length ? 'NEW PLAYER' : 'YOUR FIRST NAME';
   document.getElementById('who-add').textContent = list.length ? '+ ADD' : '✓ GO';
   document.getElementById('who-manage').style.display = list.length ? '' : 'none';

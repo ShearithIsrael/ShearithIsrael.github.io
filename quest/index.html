@@ -664,18 +664,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
   <div class="band-title">▶ CHOOSE YOUR LESSONS ◀</div>
   <div class="band-grid" id="band-grid"></div>
 
-  <div class="warp-row">
-  <a class="warp-link" href="https://alefwars.com/alefwarp/">
-    <span class="wl-main">🚀 ALEF WARP</span>
-    <span class="wl-sub">Read words flying through space</span>
-  </a>
-  <a class="warp-link bet" href="https://alefwars.com/BetBuilder/">
-    <span class="wl-new">NEW!</span>
-    <span class="wl-main">🏗️ BET BUILDER</span>
-    <span class="wl-sub"><span class="wl-heb">בֵּית בִּנְיָן</span> · Hebrew verbs</span>
-  </a>
-  </div>
-
   <div style="font-family:'VT323',monospace;font-size:clamp(14px,3vw,18px);color:var(--dim);letter-spacing:2px;margin-top:4px">READ TO ATTACK · LEVEL UP TO UNLOCK NEW POWERS</div>
 </div>
 
@@ -4584,9 +4572,9 @@ function hsOpen(me){
 }
 function hsClose(){ document.getElementById('hs-overlay').classList.remove('on'); }
 // the trophy button only shows on the opening page
-var AW_CHIP = window.AW ? AW.chip({ right: 'max(10px, env(safe-area-inset-right, 0px))' }) : null;
-function hsTitleBtn(){ var a = document.querySelector('.screen.active'), t = !!a && a.id === 'screen-title'; document.getElementById('hs-open').classList.toggle('on', t);
-  if (AW_CHIP) AW_CHIP.style.display = t || (a && (a.id === 'screen-win' || a.id === 'screen-gameover' || a.id === 'screen-charselect')) ? '' : 'none'; }
+var AW_BAR = window.AW ? AW.topBar('alefwars', { onScores: function () { hsOpen(); } }) : null;
+function hsTitleBtn(){ var a = document.querySelector('.screen.active'), t = !!a && a.id === 'screen-title'; document.getElementById('hs-open').classList.toggle('on', t && !AW_BAR);
+  if (AW_BAR) AW_BAR.show(t || (a && (a.id === 'screen-win' || a.id === 'screen-gameover' || a.id === 'screen-charselect'))); }
 (function(){ var _ss = showScreen; showScreen = function(id){ _ss(id); hsTitleBtn(); if (id === 'screen-win' || id === 'screen-gameover') hsOfferSubmit(id); }; })();
 // ── submitting a score ──
 function hsRunId(){ if (HS.runFor !== S) { HS.runFor = S; HS.run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); HS.sent = 0; } return HS.run; }

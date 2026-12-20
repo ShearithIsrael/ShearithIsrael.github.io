@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Dalet Driver</title>
@@ -76,6 +75,36 @@
   #board .rk { width:28px; color:#c084fc; } #board .nm { flex:1; } #board .nm small { color:#8890b8; margin-left:8px; } #board .sc { color:#f5c842; }
   #board .empty { padding:18px; font-size:20px; color:#8890b8; }
   #boardsrc { font-size:18px; color:#8890b8; }
+  /* phones held upright */
+  @media (orientation: portrait) {
+    #start { justify-content:flex-start; overflow-y:auto; padding:64px 12px 24px; box-sizing:border-box; gap:14px; }
+    #start h1 { font-size:min(30px, 8vw); line-height:1.25; }
+    #start p { font-size:20px; } #start p small { font-size:16px; }
+    #start button { font-size:16px; padding:14px 26px; }
+    #courses { grid-template-columns:repeat(2, 1fr); width:100%; max-width:480px; gap:8px; }
+    #start .crs { padding:8px 9px 12px; }
+    #start .crs span { font-size:9px; }
+    #start .crs small { font-size:15px; }
+    #start #tripbtn { width:100%; max-width:480px; font-size:12px; }
+    #start #tripbtn small { font-size:16px; }
+    #triplist { grid-template-columns:repeat(3, 1fr); width:100%; max-width:480px; }
+    #start .row { flex-wrap:wrap; justify-content:center; gap:10px; }
+    #start .btn2 { font-size:10px; }
+    #story { align-items:flex-start; overflow-y:auto; }
+    #story .card { max-width:none; width:100%; box-sizing:border-box; margin:0; min-height:100%; border-width:3px; padding:16px 14px 20px; }
+    #story h3 { font-size:14px; line-height:1.5; }
+    #story .ln { font-size:23px; line-height:1.9; }
+    #story .hw { gap:4px; padding:0 6px; margin:0 2px; border-width:2px; border-radius:8px; }
+    #story .hw img { height:28px; } #story .hw .pic { font-size:22px; } #story .hw b { font-size:24px; }
+    #story .hw.on { transform:scale(1.1); }
+    #story .sctl, #story .send { position:sticky; bottom:0; background:#08081af0; padding:8px 0; }
+    #story .sagain { font-size:12px; padding:12px 14px; margin-right:8px; }
+    #story .sgo { font-size:15px; padding:14px 20px; }
+    #end { overflow-y:auto; justify-content:flex-start; padding:30px 12px; box-sizing:border-box; }
+    #end h2 { font-size:20px; } #end .big { font-size:32px; }
+    #end .sub { flex-wrap:wrap; justify-content:center; } #end input { width:180px; }
+    #finish { top:auto; bottom:12px; right:12px; font-size:10px; }
+  }
 </style>
 </head>
 <body>
@@ -100,7 +129,7 @@
   <div id="board"></div><div id="boardsrc"></div>
   <div class="row"><button class="btn2" id="eagain">▶ KEEP DRIVING</button><button class="btn2" id="eclose">✕ CLOSE</button></div>
 </div>
-<script src="vocab-drive-voices.js?v=mxvv4p3x"></script>
+<script src="vocab-drive-voices.js?v=mxw29zvl"></script>
 <script>
 var AUDIO = window.VD_AUDIO || {};
 var SCX = {};
@@ -285,7 +314,14 @@ var cv = document.getElementById('c'), ctx = cv.getContext('2d'), MAIN = ctx;
 var PX_W = 2, PX_C = 2;   // world and cockpit drawn at 1/2 res, then scaled up without smoothing
 function layer(k) { var c = document.createElement('canvas'); c.width = Math.ceil(W / k); c.height = Math.ceil(H / k); var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return { c: c, x: x, k: k }; }
 var LW = layer(PX_W), LC = layer(PX_C), PREV = layer(PX_W);
+// phones held upright get a tall layout: a taller windshield, with the screen, gauge and wheel stacked under it
+var PORT = false, CX = 640, FX = 640, FY = 360, WS = 1, SK = 1, WB = 540;
 function fit() {
+  var port = innerHeight > innerWidth, nw = port ? 720 : 1280, nh = port ? Math.round(Math.max(1100, Math.min(1600, 720 * innerHeight / innerWidth))) : 720;
+  if (nw !== W || nh !== H || port !== PORT) { PORT = port; W = nw; H = nh; LW = layer(PX_W); LC = layer(PX_C); PREV = layer(PX_W); }
+  CX = W / 2; WS = PORT ? 0.66 : 1; FX = 640 * WS; FY = 360 * WS; SK = W / 1280;
+  WB = PORT ? H - 560 : 540; HOR = PORT ? Math.round(WB * 0.6) : 250;
+  document.body.classList.toggle('port', PORT);
   var s = Math.min(innerWidth / W, innerHeight / H), dpr = devicePixelRatio || 1;
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
   cv.width = W * s * dpr; cv.height = H * s * dpr;
@@ -341,16 +377,16 @@ function roadsAt(z) {
 function proj(x, y, z) {
   var dz = z - camZ; if (dz < 30) return null;
   var sc = CAM_D / dz;
-  return { x: W / 2 + sc * (x - camX) * W / 2, y: HOR + sc * (CAM_H + camY - y - elev(z)) * H / 2, s: sc };
+  return { x: CX + sc * (x - camX) * FX, y: HOR + sc * (CAM_H + camY - y - elev(z)) * FY, s: sc };
 }
-function px(sc, w) { return sc * w * W / 2; }
+function px(sc, w) { return sc * w * FX; }
 
 // ── scenery ──
 function hash(n) { n = Math.sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); }
 var SC = SCX;
 ['rock', 'crystal', 'tower', 'dome', 'solar', 'lamp', 'earth', 'ringed', 'moon', 'sat', 'backdrop', 'rocket', 'saucer', 'radar', 'arch', 'greenhouse', 'turbine', 'robot', 'flag', 'shrooms', 'rover', 'fossil', 'beacon', 'rocketfly'].forEach(function (n) { var im = new Image(); im.src = 'Vocab Drive Art/mars/game/' + n + '.png'; SC[n] = im; });
 function ok(im) { return im && im.complete && im.naturalWidth; }
-var stars = []; for (var i = 0; i < 170; i++) stars.push({ x: hash(i + 200) * 1600, y: hash(i + 400) * (HOR - 20), b: hash(i + 600), s: hash(i + 800) < 0.12 ? 2 : 1 });
+var stars = []; for (var i = 0; i < 170; i++) stars.push({ x: hash(i + 200) * 1600, y: hash(i + 400), b: hash(i + 600), s: hash(i + 800) < 0.12 ? 2 : 1 });
 var GROUND = '161,56,51';
 
 function outline(lw) { ctx.lineWidth = lw; ctx.strokeStyle = '#04040f'; ctx.lineJoin = 'round'; ctx.stroke(); }
@@ -375,18 +411,19 @@ function drawSky(t) {
   stars.forEach(function (st) {
     var x = ((st.x + par * 0.4) % 1600 + 1600) % 1600 - 160, tw = 0.5 + 0.5 * Math.sin(t * (1 + st.b * 3) + st.b * 20);
     ctx.globalAlpha = 0.3 + 0.7 * tw; ctx.fillStyle = st.b > 0.88 ? '#f5c842' : st.b > 0.76 ? '#c084fc' : '#ffffff';
-    ctx.fillRect(x, st.y, st.s * 4, st.s * 4);
+    ctx.fillRect(x, st.y * (HOR - 20), st.s * 4, st.s * 4);
   });
   ctx.globalAlpha = 1;
-  skyObj('ringed', 230 + par * 0.6, 96, 210);
-  skyObj('earth', 1050 + par * 0.6, 92, 120);
-  skyObj('moon', 690 + par * 0.6, 54, 44);
-  skyObj('sat', ((t * 22) % 1800) - 250, 150 + Math.sin(t * 0.6) * 10, 56);
+  var zs = Math.max(SK, 0.75), oy = PORT ? (HOR - 250) * 0.45 : 0;
+  skyObj('ringed', 230 * SK + par * 0.6, 96 + oy, 210 * zs);
+  skyObj('earth', 1050 * SK + par * 0.6, 92 + oy * 0.6, 120 * zs);
+  skyObj('moon', 690 * SK + par * 0.6, 54 + oy * 0.3, 44 * zs);
+  skyObj('sat', ((t * 22) % 1800) - 250, 150 + oy + Math.sin(t * 0.6) * 10, 56 * zs);
   skyEvents(t, par);
-  var bd = RT ? SC['c' + (RT + 1) + '_back'] : SC.backdrop, base = HOR + 34;   // the backdrop's bottom edge tucks in behind the ground: no line
+  var bd = RT ? SC['c' + (RT + 1) + '_back'] : SC.backdrop, base = HOR + 34 * WS;   // the backdrop's bottom edge tucks in behind the ground: no line
   if (ok(bd)) {
     var strip = backStrip(bd);
-    var bh = Math.min(250, 168 * bd.naturalHeight / 318), bw = Math.round(bh / bd.naturalHeight * bd.naturalWidth) * 2;   // one seamless strip = picture + its mirror
+    var bh = Math.min(250, 168 * bd.naturalHeight / 318) * WS, bw = Math.round(bh / bd.naturalHeight * bd.naturalWidth) * 2;   // one seamless strip = picture + its mirror
     var x = Math.round(((par * 1.6) % bw + bw) % bw - bw), y = Math.round(base - bh);
     for (; x < W; x += bw) ctx.drawImage(strip, x, y, bw + 2, Math.round(bh));   // 2px overlap: no seams
   } else {
@@ -400,7 +437,7 @@ function skyEvents(t, par) {
   // shooting stars: one every ~3.5 s, lasting 0.7 s
   var P = 3.5, n = Math.floor(t / P), ph = (t - n * P) / 0.7;
   if (ph < 1) {
-    var sx = 150 + rnd(n) * 1000, sy = 20 + rnd(n + 9) * 110, dir = rnd(n + 3) < 0.5 ? -1 : 1, len = 260;
+    var sx = (150 + rnd(n) * 1000) * SK, sy = 20 + rnd(n + 9) * 110, dir = rnd(n + 3) < 0.5 ? -1 : 1, len = 260;
     var hx = sx + dir * len * ph, hy = sy + len * 0.35 * ph;
     for (var k = 0; k < 10; k++) {
       ctx.globalAlpha = (1 - k / 10) * (1 - ph * 0.6);
@@ -412,7 +449,7 @@ function skyEvents(t, par) {
   // a rocket launch from beyond the mountains every 30 s
   var L = 30, m = Math.floor(t / L), lt = t - m * L;
   if (lt < 12 && ok(SC.rocketfly)) {
-    var rx = (rnd(m + 41) < 0.5 ? 170 + rnd(m + 40) * 260 : 850 + rnd(m + 40) * 260) + par * 1.2, ry = HOR + 40 - lt * lt * 3.4, im = SC.rocketfly, rh = 72, rw = im.naturalWidth * rh / im.naturalHeight;
+    var rx = (rnd(m + 41) < 0.5 ? 170 + rnd(m + 40) * 260 : 850 + rnd(m + 40) * 260) * SK + par * 1.2, ry = HOR + 40 - lt * lt * 3.4, im = SC.rocketfly, rh = 72, rw = im.naturalWidth * rh / im.naturalHeight;
     for (var k = 0; k < 14; k++) {   // smoke and flame trail
       var ty = ry + rh * 0.45 + k * 9 + lt * 3;
       ctx.globalAlpha = 0.65 * (1 - k / 14); ctx.fillStyle = k < 2 ? '#f5c842' : k < 4 ? '#ff7a59' : '#8a6a7a';
@@ -461,7 +498,7 @@ function pickProp(h) { var c = courseProps(); if (c) { h *= c.PW; for (var j = 0
   h *= PW; for (var i = 0; i < PROPS.length; i++) { if ((h -= PROPS[i][2]) < 0) return PROPS[i]; } return PROPS[0]; }
 function prop(p, name, hgt, flip) {
   var im = SC[name]; if (!ok(im)) return;
-  var s = p.s * W / 2, h = hgt * s; if (h < 2) return;
+  var s = p.s * FX, h = hgt * s; if (h < 2) return;
   var w = h * im.naturalWidth / im.naturalHeight;
   if (name === 'lamp') { ctx.fillStyle = 'rgba(245,200,66,.16)'; ctx.beginPath(); ctx.ellipse(p.x + (flip ? -1 : 1) * w * 0.25, p.y, w * 1.6, h * 0.08, 0, 0, 7); ctx.fill(); }
   if (name === 'crystal') { ctx.fillStyle = 'rgba(74,216,255,.18)'; ctx.beginPath(); ctx.arc(p.x, p.y - h * 0.4, h * 0.75, 0, 7); ctx.fill(); }
@@ -477,7 +514,7 @@ var LABELS = [];
 var GANTRY_H = 3000, GANTRY_CLEAR = 1300, GANTRY_HALF = 3000;
 function gantry(z, cx) {
   var a = proj(cx - GANTRY_HALF, 0, z), b = proj(cx + GANTRY_HALF, 0, z); if (!a || !b) return;
-  var s = a.s * W / 2, pw = Math.max(2, 150 * s), bh = Math.max(2, 260 * s), top = a.y - GANTRY_H * s, lw = Math.max(1.5, pw / 6);
+  var s = a.s * FX, pw = Math.max(2, 150 * s), bh = Math.max(2, 260 * s), top = a.y - GANTRY_H * s, lw = Math.max(1.5, pw / 6);
   ctx.fillStyle = '#2a2a60';
   [a, b].forEach(function (q) { ctx.beginPath(); ctx.rect(q.x - pw / 2, top, pw, q.y - top); ctx.fill(); outline(lw); });
   ctx.beginPath(); ctx.rect(a.x - pw / 2, top - bh / 2, b.x - a.x + pw, bh); ctx.fillStyle = '#3a3a70'; ctx.fill(); outline(lw);
@@ -487,7 +524,7 @@ function gantry(z, cx) {
   [a.x, b.x].forEach(function (x) { ctx.fillRect(x - pw * 0.35, top - bh / 2 - pw * 0.7, pw * 0.7, pw * 0.7); });
 }
 function sign(p, word, mode, hl) {
-  var s = p.s * W / 2, w = 2470 * s, h = 1430 * s, lift = GANTRY_CLEAR * s;   // 30% bigger: readable from farther away
+  var s = p.s * FX, w = 2470 * s, h = 1430 * s, lift = GANTRY_CLEAR * s;   // 30% bigger: readable from farther away
   if (w < 3) return;
   var top = p.y - lift - h, beam = p.y - GANTRY_H * s, lw = Math.max(1.5, w / 90);
   ctx.fillStyle = '#5a5a90';   // hanger rods up to the beam
@@ -524,7 +561,7 @@ function drawLabels(bob) {
 }
 function roundRect(x, y, w, h, r) { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function landmark(p, word, a, good) {
-  var s = p.s * W / 2, size = 1800 * s;
+  var s = p.s * FX, size = 1800 * s;
   var rel = (p.x - W / 2) / (W / 2), fi = frameOf(word, rel > 0.25 ? 0 : rel < -0.25 ? 2 : 1);
   if (!fi) return stand(p, word, a, good);
   if (size < 3) return;
@@ -535,7 +572,7 @@ function landmark(p, word, a, good) {
   ctx.restore();
 }
 function stand(p, word, a, good) {
-  var s = p.s * W / 2, size = 1800 * s; if (size < 3) return;
+  var s = p.s * FX, size = 1800 * s; if (size < 3) return;
   ctx.save(); ctx.globalAlpha = a;
   var lw = Math.max(1.5, size / 80), ring = good === undefined ? '#4ad8ff' : good ? '#3de89a' : '#ff7a59';
   ctx.fillStyle = 'rgba(4,4,15,.45)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, size * 0.6, size * 0.1, 0, 0, 7); ctx.fill();
@@ -549,7 +586,7 @@ function stand(p, word, a, good) {
   if (good !== undefined) LABELS.push({ mark: good, x: p.x + size * 0.45, y: p.y - size, size: Math.max(18, size * 0.16) });
 }
 function oldStand(p, word, a, good) {
-  var s = p.s * W / 2, w = 2600 * s, h = 1700 * s;
+  var s = p.s * FX, w = 2600 * s, h = 1700 * s;
   if (w < 3) return;
   ctx.save(); ctx.globalAlpha = a;
   var lw = Math.max(1.5, w / 110), x = p.x - w / 2, y = p.y - h;
@@ -571,7 +608,7 @@ function drawWorld() {
   var base = Math.floor(camZ / SEG) * SEG, prev = null, rows = [];
   for (var n = 0; n <= DRAW; n++) {
     var z = Math.max(base + n * SEG, camZ + 40), sc = CAM_D / (z - camZ);
-    rows.push({ z: z, y: HOR + sc * (CAM_H + camY - elev(z)) * H / 2, sc: sc, i: Math.floor((base + n * SEG) / SEG), roads: roadsAt(z) });
+    rows.push({ z: z, y: HOR + sc * (CAM_H + camY - elev(z)) * FY, sc: sc, i: Math.floor((base + n * SEG) / SEG), roads: roadsAt(z) });
   }
   // the top edge of everything nearer than each row (a crest hides what is behind it): townsfolk drawn later are clipped to it
   var top = H; for (n = 0; n <= DRAW; n++) { rows[n].top = top; top = Math.min(top, rows[n].y); }
@@ -586,14 +623,14 @@ function drawWorld() {
     a.roads.forEach(function (r, k) {
       var r2 = b.roads[k] || b.roads[0];
       ctx.globalAlpha = r.a;
-      var xa = W / 2 + a.sc * (r.x - camX) * W / 2, xb = W / 2 + b.sc * (r2.x - camX) * W / 2;
+      var xa = CX + a.sc * (r.x - camX) * FX, xb = CX + b.sc * (r2.x - camX) * FX;
       quad(xb, b.y, px(b.sc, ROAD * 1.08), xa, a.y, px(a.sc, ROAD * 1.08), '#3f8fb8');   // solid soft edge line
       ctx.globalAlpha = 1;
     });
     a.roads.forEach(function (r, k) {
       var r2 = b.roads[k] || b.roads[0];
       ctx.globalAlpha = r.a;
-      var xa = W / 2 + a.sc * (r.x - camX) * W / 2, xb = W / 2 + b.sc * (r2.x - camX) * W / 2;
+      var xa = CX + a.sc * (r.x - camX) * FX, xb = CX + b.sc * (r2.x - camX) * FX;
       quad(xb, b.y, px(b.sc, ROAD), xa, a.y, px(a.sc, ROAD), Math.floor(a.i / 4) % 2 ? '#27274a' : '#2b2b51');   // gentle bands for a sense of speed
       ctx.globalAlpha = 1;
     });
@@ -601,7 +638,7 @@ function drawWorld() {
     if (Math.floor(a.i / 2) % 4 === 0) a.roads.forEach(function (r, k) {
       var r2 = b.roads[k] || b.roads[0];
       ctx.globalAlpha = r.a;
-      var xa = W / 2 + a.sc * (r.x - camX) * W / 2, xb = W / 2 + b.sc * (r2.x - camX) * W / 2;
+      var xa = CX + a.sc * (r.x - camX) * FX, xb = CX + b.sc * (r2.x - camX) * FX;
       quad(xb, b.y, px(b.sc, 70), xa, a.y, px(a.sc, 70), '#d9b448');   // fewer, longer-spaced centre dashes
       ctx.globalAlpha = 1;
     });
@@ -675,7 +712,7 @@ function drawSprite0(s) {
 
 function animSprite(p, s) {
   var fr = AN[s.a] && AN[s.a][(Math.floor(T * 7) + s.o) % 8]; if (!ok(fr) || p.x < -400 || p.x > W + 400) return;
-  var h = 1500 * p.s * W / 2; if (h < 3) return;
+  var h = 1500 * p.s * FX; if (h < 3) return;
   var w = h * fr.naturalWidth / fr.naturalHeight;
   ctx.fillStyle = 'rgba(4,4,15,.35)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.35, h * 0.05, 0, 0, 7); ctx.fill();
   if (s.f) { ctx.save(); ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.drawImage(fr, -w / 2, p.y - h, w, h); ctx.restore(); }
@@ -683,7 +720,7 @@ function animSprite(p, s) {
 }
 function folkSprite(p, s) {
   var F = s.p, im = F.img; if (!ok(im) || p.x < -500 || p.x > W + 500) return;
-  var big = /wagon|carriage|cart/.test(F[0]) ? 1.25 : 1, hs = 1000 * F[4] / 0.66 * big * p.s * W / 2; if (hs < 3) return;   // standing height on screen
+  var big = /wagon|carriage|cart/.test(F[0]) ? 1.25 : 1, hs = 1000 * F[4] / 0.66 * big * p.s * FX; if (hs < 3) return;   // standing height on screen
   var h = hs * F[2] / F[3], w = h * F[1] / F[2], fr = (Math.floor(T * 9) + s.o) % 8;
   ctx.fillStyle = 'rgba(4,4,15,.35)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.3, h * 0.04, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(p.x, p.y); if (s.f) ctx.scale(-1, 1);
@@ -693,6 +730,7 @@ function folkSprite(p, s) {
 var face = { mood: 0, blink: 0, talk: 0 };
 var dashText = '', dashHeb = false;
 function drawCockpit(t) {
+  if (PORT) return drawCockpitP(t);
   var M = '#08081a', E = '#020208';
   // one frame with a wide, rounded, arched windshield cut out of it
   var x0 = 58, x1 = W - 58, y0 = 22, y1 = 540, rT = 190, rB = 70;
@@ -761,9 +799,65 @@ function drawCockpit(t) {
   ctx.fillStyle = '#04040f'; ctx.fillRect(gx, gy, 244, 100);
   for (var b = 0; b < segs; b++) { ctx.fillStyle = b < lit ? (b < 7 ? '#3de89a' : b < 10 ? '#f5c842' : '#ff4f4f') : '#11112a'; ctx.fillRect(gx + 10 + b * 19, gy + 66 - b * 3, 14, 24 + b * 3); }
 }
+function drawStar(x, t) {   // a gold Star of David on a string, swinging with the road and the steering
+  var sw = Math.sin(t * 2.2) * (0.03 + 0.08 * Math.min(1, speed / VMAX)) + Math.sin(t * 5.3) * 0.03 * Math.min(1, speed / VMAX) - steer * 0.2;
+  ctx.save(); ctx.translate(x, 18); ctx.rotate(sw);
+  ctx.strokeStyle = '#9a94c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 36); ctx.stroke();
+  ctx.translate(0, 49); ctx.rotate(Math.sin(t * 1.7) * 0.25); ctx.lineJoin = 'round';
+  [['#04040f', 7], ['#f5c842', 3.5]].forEach(function (st) {
+    [0, Math.PI].forEach(function (r0) {
+      ctx.beginPath(); for (var q = 0; q < 3; q++) { var an = -Math.PI / 2 + r0 + q * Math.PI * 2 / 3; ctx.lineTo(Math.cos(an) * 13, Math.sin(an) * 13); } ctx.closePath();
+      ctx.strokeStyle = st[0]; ctx.lineWidth = st[1]; ctx.stroke();
+    });
+  });
+  ctx.lineJoin = 'miter'; ctx.restore();
+}
+// the upright cockpit: the same parts as the wide one, stacked
+function drawCockpitP(t) {
+  var M = '#08081a', E = '#020208';
+  var x0 = 20, x1 = W - 20, y0 = 20, y1 = WB, rT = 110, rB = 50, TY = WB - 40;
+  function win() {
+    ctx.moveTo(x0, y0 + rT);
+    ctx.quadraticCurveTo(x0, y0 + 8, x0 + rT, y0 + 4);
+    ctx.quadraticCurveTo(W / 2, y0 - 16, x1 - rT, y0 + 4);
+    ctx.quadraticCurveTo(x1, y0 + 8, x1, y0 + rT);
+    ctx.lineTo(x1, y1 - rB); ctx.quadraticCurveTo(x1, y1, x1 - rB, y1);
+    ctx.lineTo(x0 + rB, y1); ctx.quadraticCurveTo(x0, y1, x0, y1 - rB); ctx.closePath();
+  }
+  ctx.beginPath(); ctx.rect(0, 0, W, WB + 20); win(); ctx.fillStyle = M; ctx.fill('evenodd');
+  drawStar(W - 130, t);
+  ctx.lineWidth = 12; ctx.strokeStyle = E; ctx.beginPath(); win(); ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#4ad8ff'; ctx.beginPath(); win(); ctx.stroke();
+  for (var v = 0; v * 52 + 70 < WB - 60; v++) { ctx.fillStyle = '#1e1e48'; ctx.beginPath(); ctx.arc(8, 70 + v * 52, 3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(W - 8, 70 + v * 52, 3, 0, 7); ctx.fill(); }
+  function dash(o) { ctx.beginPath(); ctx.moveTo(0, TY + 40 + o); ctx.lineTo(W / 2 - 210, TY + o); ctx.lineTo(W / 2 + 210, TY + o); ctx.lineTo(W, TY + 40 + o); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); }
+  dash(0); ctx.fillStyle = '#0c0c20'; ctx.fill(); outline(7);
+  ctx.save(); dash(4); ctx.clip();
+  ctx.strokeStyle = 'rgba(120,120,200,.06)'; ctx.lineWidth = 2;
+  for (var dx = -H; dx < W; dx += 14) { ctx.beginPath(); ctx.moveTo(dx, H); ctx.lineTo(dx + H - TY, TY - 10); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(4, TY + 50); ctx.lineTo(W / 2 - 208, TY + 12); ctx.lineTo(W / 2 + 208, TY + 12); ctx.lineTo(W - 4, TY + 50); ctx.stroke();
+  ctx.strokeStyle = 'rgba(192,132,252,.25)'; ctx.lineWidth = 12; ctx.stroke();
+  for (var k = 0; k < 11; k++) { var lx = W / 2 - 185 + k * 37, on = Math.floor(t * 6 - k) % 11 === 0; ctx.fillStyle = on ? '#ffffff' : '#5a3a8a'; ctx.fillRect(lx - 3, TY + 18, 6, 4); }
+  var sx = W / 2 - 190, sy = WB - 18, sW = 380, sH = 216;
+  ctx.beginPath(); ctx.rect(sx - 14, sy - 14, sW + 28, sH + 28); ctx.fillStyle = '#16163a'; ctx.fill(); outline(6);
+  ctx.fillStyle = '#26265a'; [[sx - 7, sy - 7], [sx + sW + 7, sy - 7], [sx - 7, sy + sH + 7], [sx + sW + 7, sy + sH + 7]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill(); });
+  ctx.beginPath(); ctx.rect(sx, sy, sW, sH); ctx.fillStyle = '#03121a'; ctx.fill(); outline(4);
+  drawFace(W / 2, sy + 60, t);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; for (var y = sy; y < sy + sH; y += 6) ctx.fillRect(sx, y, sW, 3);
+  // speed gauge on the right, score and a little radar on the left
+  var gx = W - 290, gy = sy + sH + 48, segs = 12, lit = Math.round(Math.min(1, speed / VMAX) * segs);
+  ctx.beginPath(); ctx.rect(gx - 12, gy - 12, 268, 124); ctx.fillStyle = '#16163a'; ctx.fill(); outline(6);
+  ctx.fillStyle = '#04040f'; ctx.fillRect(gx, gy, 244, 100);
+  for (var b = 0; b < segs; b++) { ctx.fillStyle = b < lit ? (b < 7 ? '#3de89a' : b < 10 ? '#f5c842' : '#ff4f4f') : '#11112a'; ctx.fillRect(gx + 10 + b * 19, gy + 66 - b * 3, 14, 24 + b * 3); }
+  var rx = 90, ry = gy + 86;
+  ctx.fillStyle = '#020208'; ctx.beginPath(); ctx.arc(rx, ry, 26, 0, 7); ctx.fill(); ctx.strokeStyle = '#1e4a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(rx, ry, 16, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#3de89a'; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + Math.cos(t * 3) * 23, ry + Math.sin(t * 3) * 23); ctx.stroke();
+  for (k = 0; k < 3; k++) { var tx = 140 + k * 50, ty = ry - 9; ctx.fillStyle = '#16163a'; ctx.fillRect(tx, ty, 40, 18); ctx.fillStyle = k % 2 ? '#3de89a' : '#4ad8ff'; ctx.fillRect(tx + (k === 1 ? 6 : 22), ty + 3, 12, 12); }
+  drawWheel(W / 2, H + 40, t);
+}
 // crisp text on top of the pixel layers
 function drawHud(t) {
-  var sy = 492;
+  var sy = PORT ? WB - 18 : 492, scx = PORT ? 40 : 918, scy = PORT ? sy + 216 + 52 : 544, spx = PORT ? W - 278 : 962, spy = PORT ? sy + 216 + 66 : 612, whx = PORT ? W / 2 : 250, why = PORT ? H + 40 : 712;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (dashText) {
     ctx.shadowColor = '#4ad8ff'; ctx.shadowBlur = 16; ctx.fillStyle = '#ffffff';
@@ -772,18 +866,18 @@ function drawHud(t) {
     ctx.shadowBlur = 0; ctx.direction = 'ltr';
   }
   ctx.textAlign = 'left'; ctx.fillStyle = '#f5c842'; ctx.font = '16px "Press Start 2P",monospace';
-  ctx.fillText('SCORE ' + String(score).padStart(6, '0'), 918, 544, 280);
-  if (streak > 1) { ctx.fillStyle = '#ff9a59'; ctx.font = '12px "Press Start 2P",monospace'; ctx.fillText('STREAK ×' + mult().toFixed(1), 918, 566, 280); }
+  ctx.fillText('SCORE ' + String(score).padStart(6, '0'), scx, scy, 280);
+  if (streak > 1) { ctx.fillStyle = '#ff9a59'; ctx.font = '12px "Press Start 2P",monospace'; ctx.fillText('STREAK ×' + mult().toFixed(1), scx, scy + 22, 280); }
   ctx.textAlign = 'center';
   POPS = POPS.filter(function (q) { return T - q.t < 1.6; });
   POPS.forEach(function (q) {
     var k = (T - q.t) / 1.6; ctx.globalAlpha = 1 - k * k; ctx.fillStyle = q.c; ctx.font = q.size + 'px "Press Start 2P",monospace';
-    ctx.shadowColor = q.c; ctx.shadowBlur = 12; ctx.fillText(q.text, W / 2, 380 - k * 90 + q.dy); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    ctx.shadowColor = q.c; ctx.shadowBlur = 12; ctx.fillText(q.text, W / 2, HOR + 130 * WS - k * 90 + q.dy); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   });
   ctx.textAlign = 'left';
   ctx.fillStyle = '#3de89a'; ctx.font = '14px "Press Start 2P",monospace';
-  ctx.fillText(String(Math.round(speed / 42)).padStart(3, '0') + ' KM/H', 962, 612);
-  ctx.save(); ctx.translate(250, 712); ctx.rotate(steer * 0.9);
+  ctx.fillText(String(Math.round(speed / 42)).padStart(3, '0') + ' KM/H', spx, spy);
+  ctx.save(); ctx.translate(whx, why); ctx.rotate(steer * 0.9);
   ctx.fillStyle = '#04040f'; ctx.font = '900 30px "Noto Serif Hebrew",serif'; ctx.textAlign = 'center'; ctx.fillText('א', 0, 2);
   ctx.restore();
 }
@@ -820,8 +914,8 @@ function drawHints(t) {
   if (!fork || fork.c || fork.z - camZ > 9000) return;
   var a = 0.35 + 0.25 * Math.sin(t * 6);
   [-1, 1].forEach(function (k) {
-    var x = W / 2 + k * 470, y = 330, on = side === k;
-    ctx.save(); ctx.globalAlpha = on ? 0.95 : a; ctx.translate(x, y); ctx.scale(k, 1);
+    var x = CX + k * (PORT ? 250 : 470), y = HOR + 80 * WS, on = side === k;
+    ctx.save(); ctx.globalAlpha = on ? 0.95 : a; ctx.translate(x, y); ctx.scale(k * (PORT ? 0.8 : 1), PORT ? 0.8 : 1);
     ctx.beginPath(); ctx.moveTo(-40, -36); ctx.lineTo(-40, 36); ctx.lineTo(30, 0); ctx.closePath();
     ctx.fillStyle = on ? '#3de89a' : '#f5c842'; ctx.fill(); outline(6); ctx.restore();
   });
@@ -1401,6 +1495,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// ◀ ALL GAMES + player at top left, 🏆 at top right, on the start screen only
+if (window.AW) (function () {
+  var bar = AW.topBar('vocabdrive', { onScores: function () { document.getElementById('hs').click(); } });
+  function vis(id) { var e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' && e.offsetWidth > 0; }
+  setInterval(function () { bar.show(vis('start') && !vis('story') && !vis('end')); }, 250);
+})();
 </script>
 </body>
 </html>
