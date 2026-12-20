@@ -224,7 +224,7 @@
   var ovB = null, openN = 0;
   function board(g, opt) {
     opt = opt || {}; addCss();
-    var info = GAMES[g] || { name: g, icon: '🏆' };
+    var info = GAMES[g] || { name: String(g || 'Alef Wars'), icon: '🏆' };
     if (!ovB) { ovB = document.createElement('div'); ovB.className = 'aw-ov'; ovB.onclick = function (e) { if (e.target === ovB) ovB.classList.remove('on'); }; document.body.appendChild(ovB); }
     ovB.innerHTML = '<div class="aw-panel"><div class="aw-h">🏆 ' + esc(opt.title || info.name.toUpperCase()) + ' 🏆</div>'
       + '<div class="aw-list" id="aw-blist"><div class="aw-empty">Loading…</div></div><div class="aw-sub" id="aw-bsrc"></div>'
