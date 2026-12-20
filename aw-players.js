@@ -157,7 +157,7 @@
 
   // ── score boards ──
   var remote = {};   // game → { ok: true/false, top, p: pending callbacks }
-  // Alef Wars (Lesson Quest) keeps its own board: the sheet's original tab, which answers without a game name
+  // Alef Wars keeps its own board: the sheet's original tab, which answers without a game name
   function localKey(g) { return g === 'alefwars' ? 'alefwars-hs-local' : 'aw-scores-' + g; }
   function boardKey(g) { return g === 'alefwars' ? 'alefwars-hs-board' : 'aw-board-' + g; }
   function localTop(g) { return load(localKey(g), []).slice().sort(function (a, b) { return b.score - a.score; }).slice(0, 10); }
