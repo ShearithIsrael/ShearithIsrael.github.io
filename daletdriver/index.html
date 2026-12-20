@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Dalet Driver</title>
+<script src="/aw-players.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Noto+Serif+Hebrew:wght@700;900&display=swap" rel="stylesheet">
 <style>
@@ -1285,13 +1286,16 @@ function showEnd(boardOnly) {
   document.getElementById('ename').value = hsLoad('vocabdrive-hs-name', '');
   document.getElementById('eagain').style.display = boardOnly ? 'none' : '';
   openBoard(RUN);
+  var who = window.AW && AW.player();   // a player picked on alefwars.com: the score goes on the board by itself
+  if (can && who) { document.getElementById('ename').value = who.name; submitScore(true); }
 }
-function submitScore() {
+function submitScore(auto) {
   var name = cleanName(document.getElementById('ename').value);
   if (!name) { document.getElementById('emsg').textContent = 'Type your first name (letters only)'; return; }
   var entry = { game: GAME_ID, name: name, score: score, level: RT + 1, words: WORDS.filter(learned).length, run: RUN,
     date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) };
   hsSave('vocabdrive-hs-name', name); sentFor = RUN;
+  if (auto !== true && window.AW) AW.choose(name);
   var loc = hsLoad('vocabdrive-hs-local', []).filter(function (x) { return x.run !== RUN; }); loc.push(entry);
   hsSave('vocabdrive-hs-local', loc.sort(function (a, b) { return b.score - a.score; }).slice(0, 50));
   var board = hsLoad('vocabdrive-hs-board', null);
