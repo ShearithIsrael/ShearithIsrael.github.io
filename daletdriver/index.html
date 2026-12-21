@@ -142,7 +142,7 @@
   <div id="board"></div><div id="boardsrc"></div>
   <div class="row"><button class="btn2" id="eagain">▶ KEEP DRIVING</button><button class="btn2" id="eclose">✕ CLOSE</button></div>
 </div>
-<script src="vocab-drive-voices.js?v=mxxblpyj"></script>
+<script src="vocab-drive-voices.js?v=mxxd9ndi"></script>
 <script>
 var AUDIO = window.VD_AUDIO || {};
 var SCX = {};
@@ -419,6 +419,10 @@ function backStrip(im) {
   c.filter = 'none';
   BACKS.set(im, C); return C;
 }
+// Where the backdrop's bottom edge goes: tucked in behind the far edge of the ground, so there is no line.
+// Upright phones: that far edge sits much lower in the outside view (high camera), so the backdrop follows it down.
+var CUPV = 0;   // how high the outside camera is right now
+function backBase() { return PORT ? HOR + CAM_D / (DRAW * SEG) * (CAM_H + CUPV) * FY + 14 : HOR + 34; }
 function drawSky(t) {
   var g = ctx.createLinearGradient(0, 0, 0, HOR);
   var CS = COURSES[RT].sky; g.addColorStop(0, CS[0]); g.addColorStop(0.55, CS[1]); g.addColorStop(1, CS[2]);
@@ -436,10 +440,10 @@ function drawSky(t) {
   skyObj('moon', 690 * SK + par * 0.6, 54 + oy * 0.3, 44 * zs);
   skyObj('sat', ((t * 22) % 1800) - 250, 150 + oy + Math.sin(t * 0.6) * 10, 56 * zs);
   skyEvents(t, par);
-  var bd = RT ? SC['c' + (RT + 1) + '_back'] : SC.backdrop, base = HOR + 34 * WS;   // the backdrop's bottom edge tucks in behind the ground: no line
+  var bd = RT ? SC['c' + (RT + 1) + '_back'] : SC.backdrop, base = backBase();
   if (ok(bd)) {
     var strip = backStrip(bd);
-    var bh = Math.min(250, 168 * bd.naturalHeight / 318) * WS, bw = Math.round(bh / bd.naturalHeight * bd.naturalWidth) * 2;   // one seamless strip = picture + its mirror
+    var bh = Math.min(250, 168 * bd.naturalHeight / 318) * (PORT ? 1.1 : 1), bw = Math.round(bh / bd.naturalHeight * bd.naturalWidth) * 2;   // one seamless strip = picture + its mirror
     var x = Math.round(((par * 1.6) % bw + bw) % bw - bw), y = Math.round(base - bh);
     for (; x < W; x += bw) ctx.drawImage(strip, x, y, bw + 2, Math.round(bh));   // 2px overlap: no seams
   } else {
@@ -628,12 +632,18 @@ function drawWorld() {
   }
   // the top edge of everything nearer than each row (a crest hides what is behind it): townsfolk drawn later are clipped to it
   var top = H; for (n = 0; n <= DRAW; n++) { rows[n].top = top; top = Math.min(top, rows[n].y); }
-  if (rows[DRAW].y > HOR + 30) { ctx.fillStyle = 'rgba(' + COURSES[RT].fog + ',0.9)'; ctx.fillRect(0, HOR + 30, W, rows[DRAW].y - HOR - 30 + 1); }   // looking down into a dip: no gap under the backdrop
+  // looking down into a dip: the backdrop melts into the haze and the haze runs down to the ground, so no gap opens between them
+  var bb = backBase(), fy = rows[DRAW].y, fc = COURSES[RT].fog;
+  if (fy > bb - 24) {
+    var gr = ctx.createLinearGradient(0, bb - 24, 0, bb - 2); gr.addColorStop(0, 'rgba(' + fc + ',0)'); gr.addColorStop(1, 'rgb(' + fc + ')');
+    ctx.fillStyle = gr; ctx.fillRect(0, bb - 24, W, 22);
+    if (fy > bb - 2) { ctx.fillStyle = 'rgb(' + fc + ')'; ctx.fillRect(0, bb - 2, W, fy - bb + 3); }
+  }
   var sprites = collectSprites();
   var si = sprites.length - 1;
   for (n = DRAW; n > 0; n--) {
     var a = rows[n], b = rows[n - 1];
-    var fogA = Math.min(1, Math.max(0, (n - DRAW * 0.55) / (DRAW * 0.45)));
+    var fogA = smooth(((a.z - rZ) / (DRAW * SEG) - 0.45) / 0.55);
     ctx.fillStyle = COURSES[RT].ground[Math.floor(a.i / 4) % 2];   // wide, soft bands (narrow stripes flickered)
     ctx.fillRect(0, a.y, W, b.y - a.y + 1);
     a.roads.forEach(function (r, k) {
@@ -659,9 +669,27 @@ function drawWorld() {
       ctx.globalAlpha = 1;
     });
     if (fogA > 0) { var fy0 = Math.round(a.y), fy1 = Math.round(b.y); if (fy1 > fy0) { ctx.fillStyle = 'rgba(' + COURSES[RT].fog + ',' + (fogA * 0.9) + ')'; ctx.fillRect(0, fy0, W, fy1 - fy0); } }   // rows meet exactly: no double-dark lines
-    while (si >= 0 && sprites[si].z >= a.z - SEG) { var sp = sprites[si]; if (viewK > 0 && sp.z < camZ) FRONT.push(sp); else if (CRISP.length || sp.k === 'folk') { sp.clipY = b.top; CRISP.push(sp); } else drawSprite(sp); si--; }   // townsfolk (and anything nearer) skip the soft world pass
+    while (si >= 0 && sprites[si].z >= a.z - SEG) placeSprite(sprites[si--], b.top);
   }
-  while (si >= 0) { if (viewK > 0 && sprites[si].z < camZ) FRONT.push(sprites[si]); else drawSprite(sprites[si]); si--; }
+  while (si >= 0) placeSprite(sprites[si--], null);
+}
+// One focus distance for everything. u = distance as a share of how far you can see:
+// fades in out of the haze, dissolves from soft to sharp, then the soft copy underneath melts away
+function focusOf(sp) {
+  var u = (sp.z - rZ) / (DRAW * SEG);
+  sp.fade = smooth((1 - u) / 0.24); sp.sharp = smooth((0.74 - u) / 0.24); sp.soft = smooth((u - 0.4) / 0.1);
+}
+function placeSprite(sp, clipY) {
+  if (viewK > 0 && sp.z < camZ) { FRONT.push(sp); return; }
+  focusOf(sp); sp.clipY = clipY; CRISP.push(sp);
+  if (sp.soft > 0.01) drawWhole(sp, sp.fade * sp.soft);
+}
+function drawSharp(sp) { if (sp.sharp > 0.01) drawWhole(sp, sp.fade * sp.sharp); }
+function drawWhole(sp, a) {   // an object together with its words and emoji, so they come into focus as one
+  if (a <= 0.01) return;
+  LABELS = []; drawSprite(sp, a);
+  if (LABELS.length) { SPR_A = a; ctx.globalAlpha = 1; drawLabels(0); SPR_A = 1; ctx.globalAlpha = 1; }
+  LABELS = [];
 }
 function collectSprites() {
   var list = [], base = Math.floor(rZ / SEG);
@@ -669,7 +697,7 @@ function collectSprites() {
     var i = base + n, z = i * SEG;
     if (z <= rZ + 300) continue;
     var rs = roadsAt(z), lo = Infinity, hi = -Infinity;
-    rs.forEach(function (r) { if (r.a > 0.02) { lo = Math.min(lo, r.x); hi = Math.max(hi, r.x); } });
+    rs.forEach(function (r) { lo = Math.min(lo, r.x); hi = Math.max(hi, r.x); });   // the road not taken still counts once it has faded, or things beside it would jump across
     var nearDest = fork && Math.abs(z - fork.destZ) < 3000;
     if (nearDest) continue;
     if (hash(i) < 0.025) list.push({ z: z, x: lo - ROAD * 1.9 - hash(i + 1) * 3500, k: 'prop', p: pickProp(hash(i + 2)) });
@@ -709,10 +737,9 @@ var SPR_A = 1, CRISP = [], FRONT = [];   // FRONT: what the rover has already pa
   Object.defineProperty(CanvasRenderingContext2D.prototype, 'globalAlpha', { configurable: true,
     get: function () { return d.get.call(this) / SPR_A; }, set: function (v) { d.set.call(this, v * SPR_A); } });
 })();
-function drawSprite(s) {
-  var dz = s.z - rZ; if (dz < 60) return;
-  var f = Math.min(1, (DRAW * SEG - dz) / (DRAW * SEG * 0.3)); if (f <= 0.01) return;
-  SPR_A = f * f * (3 - 2 * f) * (s.fa == null ? 1 : s.fa); ctx.globalAlpha = 1;
+function drawSprite(s, a) {
+  if (s.z - rZ < 60 || a <= 0.01) return;
+  SPR_A = a; ctx.globalAlpha = 1;
   drawSprite0(s);
   SPR_A = 1; ctx.globalAlpha = 1;
 }
@@ -1051,7 +1078,7 @@ function sayEn(text) {
   });
 }
 // recordings get re-cut under the same name: the build stamp makes browsers fetch the new one instead of an old saved copy
-function fresh(src) { return src && src.slice(0, 5) !== 'data:' ? src + '?v=mxxblpyj' : src; }
+function fresh(src) { return src && src.slice(0, 5) !== 'data:' ? src + '?v=mxxd9ndi' : src; }
 var playFin = null;   // ends the clip now playing (skip)
 function stopClip() { player.pause(); if (playFin) playFin(true); }
 function playSrc(src, maxMs) {
@@ -1385,7 +1412,7 @@ async function play() {
     (function f() { fk.fade = Math.max(0, 1 - (performance.now() - fadeStart) / 900); if (fk.fade > 0) requestAnimationFrame(f); })();
     face.mood = 0;
     if (!running || !fork) break;
-    await untilZ(fork.mergeZ + L_MERGE + 200);   // back on one road before the word is done: nothing jumps
+    await untilZ(fork.mergeZ + L_MERGE + 200 + CBACK * viewK);   // (the outside camera sits further back)   // back on one road before the word is done: nothing jumps
     fork = null; curveTarget = 1;
     if (!running) break;
     if (storyLeft && !storyLeft.length) {   // all 10 story words answered right: the trip is won
@@ -1611,31 +1638,31 @@ function frame(now) {
   var backF = PORT ? CBACK * 0.75 : CBACK, horOut = PORT ? Math.round(H * 0.3) : 170, back = backF * viewK;
   var CUP = Math.max(800, ((PORT ? 0.78 : CAR_Y) * H - horOut) * backF / (CAM_D * FY) - CAM_H);   // camera height that puts the rover low in the frame
   rZ = camZ - back; rX = camX + (chaseX - camX) * viewK; rY = camY + (elev(rZ) * 0.5 + camY * 0.5 - camY + CUP) * viewK;
-  HOR = HOR_IN + (horOut - HOR_IN) * viewK;
+  HOR = HOR_IN + (horOut - HOR_IN) * viewK; CUPV = CUP * viewK;
   LABELS = []; CRISP = []; FRONT = [];
   ctx = LW.x; ctx.setTransform(1 / LW.k, 0, 0, 1 / LW.k, 0, 0);
-  ctx.save(); ctx.translate(0, bob); drawSky(T); drawWorld(); drawHints(T); ctx.restore();
+  ctx.save(); ctx.translate(0, bob); drawSky(T); drawWorld(); ctx.restore();
   // a light motion blur: a fading trail of the last frames, stronger the faster you go
   var mb = 0.42 * Math.min(1, speed / VMAX) + 0.08;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = mb; ctx.drawImage(PREV.c, 0, 0); ctx.globalAlpha = 1;
   PREV.x.clearRect(0, 0, PREV.c.width, PREV.c.height); PREV.x.drawImage(LW.c, 0, 0);
   ctx = LC.x; ctx.setTransform(1 / LC.k, 0, 0, 1 / LC.k, 0, 0); ctx.clearRect(0, 0, W, H);
-  // signs and lamps the rover has gone under or past: full strength over the rover, then fading as they near the camera
-  var LB = LABELS; FRONT.forEach(function (sp) {
-    sp.fa = viewK * smooth(((sp.z - rZ) / back - 0.35) / 0.4); LABELS = []; if (sp.fa > 0.01) drawSprite(sp); sp.labels = LABELS;
-  }); LABELS = LB;
   if (viewK < 1) { if (viewK > 0) { ctx.save(); ctx.globalAlpha = 1 - viewK; ctx.translate(0, H * viewK * 0.9); } drawCockpit(T); if (viewK > 0) ctx.restore(); }
   ctx = MAIN; ctx.imageSmoothingEnabled = true;   // a touch of softness on the world
   ctx.drawImage(LW.c, 0, 0, LW.c.width * LW.k, LW.c.height * LW.k);
-  // the cheering townsfolk, drawn sharp at full size with no motion blur
+  ctx.imageSmoothingQuality = 'medium';   // for the shrunken far objects only: full-screen layers stay on 'low', which is far cheaper
+  // the sharp copies, far to near, straight on the screen with no motion blur
   ctx.save(); ctx.translate(0, bob); CRISP.forEach(function (sp) {   // behind a crest: only the part above the hill shows
-    if (sp.clipY != null && sp.clipY < H) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, sp.clipY + 2); ctx.clip(); drawSprite(sp); ctx.restore(); } else drawSprite(sp);
-  }); ctx.restore(); ctx.imageSmoothingEnabled = false;
-  ctx.imageSmoothingEnabled = true; drawLabels(bob); ctx.imageSmoothingEnabled = false;
+    var foot = proj(sp.x, 0, sp.z); if (!foot) return;   // already at the camera
+    if (sp.clipY != null && sp.clipY < foot.y - 1) { ctx.save(); ctx.beginPath(); ctx.rect(0, -20, W, sp.clipY + 22); ctx.clip(); drawSharp(sp); ctx.restore(); } else drawSharp(sp);
+  }); drawHints(T); ctx.restore();
   if (viewK > 0) { ctx.globalAlpha = viewK; drawPlayer(T); ctx.globalAlpha = 1; }   // in front of everything still ahead of it
+  // signs and lamps the rover has gone under or past: just as sharp, over the rover, fading as they near the camera
+  FRONT.forEach(function (sp) { sp.fade = viewK * smooth(((sp.z - rZ) / back - 0.35) / 0.4); sp.sharp = 1; drawSharp(sp); });
+  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingQuality = 'low';
   ctx.drawImage(LC.c, 0, 0, LC.c.width * LC.k, LC.c.height * LC.k);
   ctx.imageSmoothingEnabled = true;
-  FRONT.forEach(function (sp) { if (!sp.labels.length) return; LABELS = sp.labels; SPR_A = sp.fa; ctx.globalAlpha = 1; drawLabels(0); SPR_A = 1; ctx.globalAlpha = 1; });
   if (viewK < 0.5) drawHud(T); else drawHudOut(T);
   requestAnimationFrame(frame);
 }
