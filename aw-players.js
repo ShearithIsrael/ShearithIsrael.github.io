@@ -16,6 +16,38 @@
    AW.board(game, { title, me })    → the game's top-10 board
    AW.newRun()                      → a fresh id for one game / session
    ═══════════════════════════════════════════════════════════════════════════ */
+// ── iPhone / iPad sound: every game starts in normal sound, and closes its microphone when you leave it ──
+// (Safari can carry the muffled microphone sound from one page of the site into the next.)
+(function () {
+  if (window.AW) return;
+  var s = navigator.audioSession, SR = window.SpeechRecognition || window.webkitSpeechRecognition, open = [];
+  var touch = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!touch) return;
+  function mode(t) { try { if (s) s.type = t; } catch (e) {} }
+  function micComing() { try { if (s && s.type === 'playback') s.type = 'auto'; } catch (e) {} }   // 'playback' doesn't allow a mic
+  function forget(r) { var i = open.indexOf(r); if (i >= 0) open.splice(i, 1); }
+  try {
+    var start = SR.prototype.start;
+    SR.prototype.start = function () {
+      var r = this; micComing();
+      if (!r._awSeen) { r._awSeen = true; r.addEventListener('end', function () { forget(r); }); }
+      var out = start.apply(r, arguments);
+      if (open.indexOf(r) < 0) open.push(r);
+      return out;
+    };
+  } catch (e) {}
+  try {
+    var md = navigator.mediaDevices, gum = md.getUserMedia;
+    md.getUserMedia = function () { micComing(); return gum.apply(md, arguments); };
+  } catch (e) {}
+  mode('playback');
+  window.addEventListener('pagehide', function () {
+    open.slice().forEach(function (r) { try { r.abort(); } catch (e) {} });
+    open = []; mode('playback');
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted && !open.length) mode('playback'); });
+})();
+
 (function () {
   if (window.AW) return;
   var SCORES_URL = 'https://script.google.com/macros/s/AKfycbwMf07C7R6l7zRaIigFu2_54hbTFsUYaZYU90xUivcUjSKZoqeF-lGPcnZZZ0Q0OyEycQ/exec';
