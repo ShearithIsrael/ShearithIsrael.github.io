@@ -1884,7 +1884,7 @@ function _l5Listen(){
       ? '🎤 Mic blocked — click the icon by the web address and allow the microphone' : '🎤 Mic problem (' + ev.error + ') — tap 🎤', 'wrong-heard');
   };
   r.onend = function(){
-    audioMode(false);
+    if (!(CALL && !L5.paused && S.gameLevel === 5 && document.querySelector('#screen-game.active'))) audioMode(false);   // call mode: the mic restarts by itself — switching the sound mode mid-word would cut the voice
     if (IS_PHONE) setTimeout(function(){ try { if (_AC && _AC.state !== 'running') _AC.resume(); } catch(e) {} }, 300);   // phones leave the sound asleep after the mic
     if (L5.rec !== r) return;
     L5.rec = null; L5.lastEnd = Date.now();
@@ -1904,7 +1904,7 @@ function _l5Listen(){
   }, wait);
 }
 function _attachMicBtn() {
-  var keep = CALL && L5.rec && !L5.paused; if (keep) _l5Rebase(); else _l5Kill(); clearTimeout(L5.skipT);   // call mode: the mic is still open from the last word
+  var keep = CALL && L5.rec && !L5.paused; if (keep) _l5Rebase(); else { _l5Kill(); audioMode(false); } clearTimeout(L5.skipT);   // call mode: the mic is still open from the last word
   var oldBtn = document.getElementById('mic-btn');
   if (!oldBtn) return;
   var btn = oldBtn.cloneNode(true);
@@ -1953,7 +1953,7 @@ document.getElementById('hear-btn').addEventListener('click', function(e){
 (function(){ var _ss3 = showScreen; showScreen = function(id){ _ss3(id); updateHearBtn(); }; })();
 (function(){ var _nr = nextRound; nextRound = function(){ _nr.apply(this, arguments); updateHearBtn(); try { _duckMusic(_VOICE_ON); } catch(e) {}   /* music level follows the level (very low in level 5) */ _bclearTint(document.getElementById('hero-img')); _bclearTint(document.getElementById('villain-img')); }; })();
 // stop listening whenever the game leaves the battle screen
-(function(){ var _ss = showScreen; showScreen = function(id){ if (id !== 'screen-game') _l5Kill(); _ss(id); }; })();
+(function(){ var _ss = showScreen; showScreen = function(id){ if (id !== 'screen-game' || S.gameLevel !== 5) { _l5Kill(); audioMode(false); } _ss(id); }; })();   // off the reading level: mic off, normal sound
 // ════════════════════════════════════════
 // COMBAT
 // ════════════════════════════════════════
