@@ -15,6 +15,9 @@
    AW.post(game, entry)             → entry { score, level, detail, run }; adds name + date
    AW.board(game, { title, me })    → the game's top-10 board
    AW.newRun()                      → a fresh id for one game / session
+   AW.track(game, get)              → the PLAY LOG: every play goes in the sheet's "Play Log" tab, high score or not.
+                                      get() → { on, id, score, level, detail }: on = playing right now (not on a menu),
+                                      id = anything that is new for each play (a run id, or that round's own object)
    ═══════════════════════════════════════════════════════════════════════════ */
 // ── iPhone / iPad sound: every game starts in normal sound, and closes its microphone when you leave it ──
 // (Safari can carry the muffled microphone sound from one page of the site into the next.)
@@ -287,11 +290,69 @@
   }
   function newRun() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+  // ── play log: who played what, their score, and how long they really played ──
+  // Every play waits on this device until the sheet says it has it, so nothing is lost offline or when a page closes mid-game.
+  // (The fields are "player" / "points", not "name" / "score", so a play can never land on a high score board.)
+  var LOGKEY = 'aw-plays', IDLE = 120000, SEND_EVERY = 120000, sending = {};
+  function sendPlays(leaving) {
+    var q = load(LOGKEY, {});
+    Object.keys(q).forEach(function (k) {
+      var e = q[k], body = JSON.stringify(e);
+      if (leaving) { try { navigator.sendBeacon(SCORES_URL, body); } catch (x) {} return; }   // stays in the queue; the sheet updates one line per play
+      if (sending[k]) return; sending[k] = true;
+      try {
+        fetch(SCORES_URL, { method: 'POST', body: body }).then(function (r) { return r.json(); }).then(function (d) {
+          delete sending[k];
+          if (!d || d.game !== 'playlog') return;
+          var now = load(LOGKEY, {}); if (now[k] && JSON.stringify(now[k]) === body) { delete now[k]; save(LOGKEY, now); }
+        }).catch(function () { delete sending[k]; });
+      } catch (x) { delete sending[k]; }
+    });
+  }
+  function track(game, get) {
+    var cur = null, was = false, lastT = Date.now(), lastAct = Date.now(), seen = '', lastSend = Date.now();
+    ['pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach(function (t) { window.addEventListener(t, function () { lastAct = Date.now(); }, { passive: true, capture: true }); });
+    function keep() {   // put the play in the queue; false when there is nothing new to say
+      if (!cur || (cur.ms < 5000 && !(cur.score > 0))) return false;   // opened and closed: not a play
+      var e = { game: 'playlog', of: game, player: cur.player, points: Math.round(cur.score) || 0, level: String(cur.level == null ? '' : cur.level).slice(0, 24),
+                detail: String(cur.detail == null ? '' : cur.detail).slice(0, 40), secs: Math.round(cur.ms / 1000), start: cur.start, run: cur.run };
+      var s = JSON.stringify(e); if (s === cur.kept) return false;
+      cur.kept = s;
+      var q = load(LOGKEY, {}); q[e.run] = e;
+      var ks = Object.keys(q); while (ks.length > 200) delete q[ks.shift()];
+      save(LOGKEY, q); return true;
+    }
+    function tick() {
+      var now = Date.now(), dt = Math.min(now - lastT, 2500), g = null; lastT = now;   // a sleeping page doesn't count
+      try { g = get(); } catch (e) {}
+      if (!g) return;
+      var p = player(), who = p ? p.name : '';
+      if (cur && (cur.id !== g.id || cur.player !== who)) {   // a new play, or somebody else took over
+        if (keep()) sendPlays();
+        cur = null; was = false;
+      }
+      if (!cur && g.on) { cur = { id: g.id, player: who, run: newRun(), start: now, ms: 0, score: 0, level: '', detail: '', kept: '' }; lastAct = now; lastSend = now; }
+      if (!cur) return;
+      var s = g.score + '|' + g.level + '|' + g.detail; if (s !== seen) { seen = s; lastAct = now; }
+      if (was && g.on && !document.hidden && now - lastAct < IDLE) cur.ms += dt;   // no touch and nothing happening for 2 minutes: they walked away
+      cur.score = +g.score || 0; cur.level = g.level; cur.detail = g.detail;
+      if (was && !g.on) { if (keep()) sendPlays(); lastSend = now; }
+      else if (g.on && now - lastSend > SEND_EVERY) { lastSend = now; if (keep()) sendPlays(); }
+      was = !!g.on;
+    }
+    setInterval(tick, 500);
+    function leave() { tick(); if (keep()) sendPlays(true); }
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); else lastT = lastAct = Date.now(); });
+  }
+  setTimeout(sendPlays, 4000);   // anything still waiting from last time
+  window.addEventListener('online', function () { sendPlays(); });
+
   window.AW = {
     GAMES: GAMES, URL: SCORES_URL,
     player: player, players: function () { return P.list.slice(); }, choose: choose, pick: pick,
     onChange: function (f) { listeners.push(f); },
     chip: chip, scoresBtn: scoresBtn, topBar: topBar, openPlayers: openPlayers,
-    post: post, board: board, toast: toast, newRun: newRun, cleanName: cleanName
+    post: post, board: board, toast: toast, newRun: newRun, track: track, cleanName: cleanName
   };
 })();

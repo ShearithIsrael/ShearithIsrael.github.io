@@ -1672,6 +1672,9 @@ if (window.AW) (function () {
   var bar = AW.topBar('vocabdrive', { onScores: function () { document.getElementById('hs').click(); } });
   function vis(id) { var e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none' && e.offsetWidth > 0; }
   setInterval(function () { bar.show(vis('start') && !vis('story') && !vis('end')); }, 250);
+  // play log: one line in the sheet for every drive, finished or not
+  if (AW.track) AW.track('vocabdrive', function () {
+    return { on: running, id: RUN, score: score, level: 'Course ' + (RT + 1) + ' Level ' + CP().level, detail: rightCount + ' right ' + wrongCount + ' to practice' }; });
 })();
 </script>
 </body>

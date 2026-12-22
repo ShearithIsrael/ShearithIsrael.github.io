@@ -4622,6 +4622,10 @@ function hsSubmit(box, quiet){
     .then(function(){ if (!quiet && document.getElementById('hs-overlay').classList.contains('on')) hsOpen(entry.run); })   // refresh with the real board
     .catch(function(){});
 }
+// play log: one line in the sheet for every game, finished or not
+if (window.AW && AW.track) AW.track('alefwars', function(){
+  var a = document.querySelector('.screen.active'), menu = !a || /^screen-(title|charselect|win|gameover|youwin)$/.test(a.id);
+  return { on: !menu, id: S, score: S.score || 0, level: 'Level ' + Math.min(S.level || S.gameLevel || 1, 6), detail: (BAND_INFO[CURRENT_BAND] || {}).tag || '' }; });
 // show the board when the game opens
 setTimeout(function(){ hsTitleBtn(); var a = document.querySelector('.screen.active'); if (a && a.id === 'screen-title') hsOpen(); }, 700);
 </script>
