@@ -43,12 +43,26 @@
     var md = navigator.mediaDevices, gum = md.getUserMedia;
     md.getUserMedia = function () { micComing(); return gum.apply(md, arguments); };
   } catch (e) {}
-  mode('playback');
-  window.addEventListener('pagehide', function () {
-    open.slice().forEach(function (r) { try { r.abort(); } catch (e) {} });
-    open = []; mode('playback');
-  });
-  window.addEventListener('pageshow', function (e) { if (e.persisted && !open.length) mode('playback'); });
+  // The reset: ask for normal sound afresh, and play a moment of silence through a plain player. The second part is what
+  // moves older iPads (whose Safari has no sound-mode setting) out of microphone sound; it only works inside a tap.
+  var quiet = null, needTap = true;
+  function micShut() { open.slice().forEach(function (r) { try { r.abort(); } catch (e) {} }); open = []; mode('playback'); }
+  function fresh() { if (open.length) return; mode('auto'); mode('playback'); needTap = true; }
+  function onTap() {
+    if (!needTap || open.length) return; needTap = false;
+    mode('auto'); mode('playback');
+    try { quiet = quiet || new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
+      var p = quiet.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  fresh();
+  document.addEventListener('touchend', onTap, true);
+  // leaving for another game: shut the mic at the tap itself, so the iPad has let go of it before the next game opens
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null, h = a ? a.getAttribute('href') : '';
+    if (a && h && h.charAt(0) !== '#' && a.target !== '_blank') micShut();
+  }, true);
+  window.addEventListener('pagehide', micShut);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) fresh(); });
 })();
 
 (function () {
