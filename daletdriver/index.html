@@ -9,6 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Noto+Serif+Hebrew:wght@700;900&display=swap" rel="stylesheet">
 <style>
   html, body { margin:0; height:100%; background:#04040f; overflow:hidden; font-family:'VT323',monospace; }
+  /* a click, double click or long press never selects text; the name box still works */
+  html, body, body * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  body input { -webkit-user-select:text; user-select:text; }
+  img { -webkit-user-drag:none; }
   #wrap { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
   canvas { display:block; touch-action:none; image-rendering:pixelated; }
   #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:#04040fdd; color:#fff; text-align:center; }
@@ -142,7 +146,7 @@
   <div id="board"></div><div id="boardsrc"></div>
   <div class="row"><button class="btn2" id="eagain">▶ KEEP DRIVING</button><button class="btn2" id="eclose">✕ CLOSE</button></div>
 </div>
-<script src="vocab-drive-voices.js?v=mxzfuuzz"></script>
+<script src="vocab-drive-voices.js?v=my0e2it9"></script>
 <script>
 var AUDIO = window.VD_AUDIO || {};
 var SCX = {};
@@ -1081,7 +1085,7 @@ function sayEn(text) {
   });
 }
 // recordings get re-cut under the same name: the build stamp makes browsers fetch the new one instead of an old saved copy
-function fresh(src) { return src && src.slice(0, 5) !== 'data:' ? src + '?v=mxzfuuzz' : src; }
+function fresh(src) { return src && src.slice(0, 5) !== 'data:' ? src + '?v=my0e2it9' : src; }
 var playFin = null;   // ends the clip now playing (skip)
 function stopClip() { player.pause(); if (playFin) playFin(true); }
 function playSrc(src, maxMs) {
@@ -1159,7 +1163,7 @@ async function tellStory(s) {
     return '<div class="ln">' + l.map(function (t, ti) {
       var id = 'st' + li + '_' + ti;
       if (t.hl) return '<span class="en hl" dir="rtl" id="' + id + '">' + t.hl + '</span>';
-      if (Array.isArray(t)) return t[1] === 'drive' ? '<span class="en heb" dir="rtl" id="' + id + '">' + t[0] + '</span>'
+      if (Array.isArray(t)) return t[1] === 'drive' ? '<span class="en heb" dir="auto" id="' + id + '">' + t[0] + '</span>'
         : '<span class="en" id="' + id + '">' + t[0].replace(/[\u0590-\u05FF]+(\s[\u0590-\u05FF]+)*/g, '<bdi class="hin">$&</bdi>') + '</span>';
       var hs = [].concat(t.he), inner = hs.map(function (h, k) { return chip(s, h).replace('class="hw"', 'class="hw" id="' + id + '_' + k + '"'); }).join('');
       return '<span style="white-space:nowrap">' + (hs.length > 1 ? '<span class="ph">' + inner + '</span>' : inner) + (t.p ? '<span class="en done">' + t.p + '</span>' : '') + '</span>';   // a "!" never wraps away from its word
